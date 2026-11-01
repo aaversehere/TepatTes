@@ -444,7 +444,13 @@ export default function SenyapWebApp() {
 
   // Chatbot State
   const [messages, setMessages] = useState<
-    Array<{ id: string; sender: 'user' | 'assistant'; text: string; time: string }>
+    Array<{
+      id: string;
+      sender: 'user' | 'assistant';
+      text: string;
+      time: string;
+      isStreaming?: boolean;
+    }>
   >([
     {
       id: 'init-1',
@@ -710,7 +716,7 @@ export default function SenyapWebApp() {
     }, 700);
   };
 
-  // Kirim Pesan Chatbot
+  // Kirim Pesan Chatbot (Real-Time Streaming SSE)
   const handleSendMessage = async (customText?: string) => {
     const textToSend = (customText || chatInput).trim();
     if (!textToSend || chatLoading) return;
@@ -722,35 +728,89 @@ export default function SenyapWebApp() {
       time: 'Baru saja',
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const aiMsgId = `ai-${Date.now()}`;
+    const initialAiMsg = {
+      id: aiMsgId,
+      sender: 'assistant' as const,
+      text: '',
+      time: 'Baru saja',
+      isStreaming: true,
+    };
+
+    setMessages((prev) => [...prev, userMsg, initialAiMsg]);
     setChatInput('');
     setChatLoading(true);
 
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        },
         body: JSON.stringify({
           token: currentUser.token,
           message: textToSend,
+          stream: true,
         }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        const replyText =
-          data.reply ||
-          data.turn?.reply ||
-          'Halo! Ada hal lain yang ingin kamu tanyakan atau diskusikan? Ceritakan saja ya!';
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `ai-${Date.now()}`,
-            sender: 'assistant',
-            text: replyText,
-            time: 'Baru saja',
-          },
-        ]);
+      if (response.ok && response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let accumulatedReply = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr) continue;
+
+            try {
+              const data = JSON.parse(dataStr);
+              if (data.type === 'chunk' && data.text) {
+                accumulatedReply += data.text;
+                setMessages((prev) =>
+                  prev.map((msg) =>
+                    msg.id === aiMsgId
+                      ? { ...msg, text: accumulatedReply, isStreaming: true }
+                      : msg
+                  )
+                );
+              } else if (data.type === 'done') {
+                if (data.metadata?.reply) {
+                  accumulatedReply = data.metadata.reply;
+                }
+                setMessages((prev) =>
+                  prev.map((msg) =>
+                    msg.id === aiMsgId
+                      ? { ...msg, text: accumulatedReply, isStreaming: false }
+                      : msg
+                  )
+                );
+              } else if (data.type === 'error') {
+                throw new Error(data.message || 'Stream error');
+              }
+            } catch {
+              // Abaikan parsing kesalahan bila chunk parsial
+            }
+          }
+        }
+
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === aiMsgId ? { ...msg, isStreaming: false } : msg
+          )
+        );
       } else {
         // Fallback cerdas jika server offline
         const fallbackAnswers: Record<string, string> = {
@@ -770,26 +830,28 @@ export default function SenyapWebApp() {
           fallback = fallbackAnswers.privasi;
         }
 
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `ai-${Date.now()}`,
-            sender: 'assistant',
-            text: fallback,
-            time: 'Baru saja',
-          },
-        ]);
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === aiMsgId
+              ? { ...msg, text: fallback, isStreaming: false }
+              : msg
+          )
+        );
       }
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `ai-${Date.now()}`,
-          sender: 'assistant',
-          text: 'Halo! Mohon maaf ada kendala jaringan sesaat. Namun Anda tetap dapat membaca ringkasan materi di menu Modul untuk panduan lengkap.',
-          time: 'Baru saja',
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === aiMsgId
+            ? {
+                ...msg,
+                text:
+                  msg.text ||
+                  'Halo! Mohon maaf ada kendala jaringan sesaat. Namun Anda tetap dapat membaca ringkasan materi di menu Modul untuk panduan lengkap.',
+                isStreaming: false,
+              }
+            : msg
+        )
+      );
     } finally {
       setChatLoading(false);
     }
@@ -2904,7 +2966,38 @@ export default function SenyapWebApp() {
                             : 'chat-bubble-ai'
                         }
                       >
-                        {msg.text}
+                        {msg.text ? (
+                          <>
+                            {msg.text}
+                            {msg.isStreaming && (
+                              <span className="streaming-cursor" />
+                            )}
+                          </>
+                        ) : msg.isStreaming ? (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              color: 'var(--muted)',
+                              fontSize: 13,
+                              fontStyle: 'italic',
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: '50%',
+                                background: 'var(--accent)',
+                                animation: 'pulse 1s infinite',
+                              }}
+                            />
+                            Sedang menyiapkan jawaban...
+                          </span>
+                        ) : (
+                          msg.text
+                        )}
                       </div>
                       <span
                         style={{
@@ -2918,7 +3011,7 @@ export default function SenyapWebApp() {
                     </div>
                   ))}
 
-                  {chatLoading && (
+                  {chatLoading && !messages.some((m) => m.isStreaming) && (
                     <div
                       style={{
                         display: 'flex',

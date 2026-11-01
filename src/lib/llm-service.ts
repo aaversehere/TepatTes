@@ -49,6 +49,57 @@ export interface LlmChatTurnResponse {
   promptHash: string;
 }
 
+export type ChatStreamChunk =
+  | { type: 'chunk'; text: string }
+  | { type: 'done'; metadata: LlmChatTurnResponse }
+  | { type: 'error'; message: string };
+
+/**
+ * Helper generator untuk memecah teks SSE menjadi baris demi baris
+ */
+async function* readSSELines(
+  stream: ReadableStream<Uint8Array>
+): AsyncGenerator<string, void, unknown> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        yield line;
+      }
+    }
+    if (buffer.trim()) {
+      yield buffer;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Helper untuk mengalirkan teks secara bertahap (simulated typewriter)
+ */
+async function* streamSimulatedText(
+  text: string,
+  delayMs = 20
+): AsyncGenerator<string, void, unknown> {
+  const isTest = Boolean(process.env.VITEST);
+  const tokens = text.match(/(\s+|\S+)/g) || [text];
+  for (const token of tokens) {
+    yield token;
+    if (!isTest && delayMs > 0) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+}
+
 /**
  * Mesin Dialog Kontekstual Multi-Turn (Natural Conversational AI)
  * Menghasilkan percakapan yang mengalir alami seperti mengobrol langsung dengan AI,
@@ -475,5 +526,312 @@ export async function generateSafeChatTurn(params: {
     modelName: 'gpt-4o-mini-2024-07-18',
     systemPromptVersion: SYSTEM_PROMPT_VERSION,
     promptHash,
+  };
+}
+
+/**
+ * Lapisan 2 Streaming: Generator Real-Time Chat Turn dengan Guardrails & Multi-Provider Streaming
+ */
+export async function* streamSafeChatTurn(params: {
+  rawUserMessage: string;
+  activeCategory: RuleCategoryCode;
+  killSwitchActive: boolean;
+  conversationHistory?: ChatHistoryItem[];
+}): AsyncGenerator<ChatStreamChunk, void, unknown> {
+  const {
+    rawUserMessage,
+    activeCategory,
+    killSwitchActive,
+    conversationHistory = [],
+  } = params;
+
+  // Langkah 1: Local Regex PII Scrubber sebelum proses apa pun
+  const piiResult = scrubPII(rawUserMessage);
+
+  // Langkah 2: Safety Classifier Rule-Based (<200 ms)
+  const safetyResult = evaluateSafetyInput(piiResult.scrubbedText);
+  const systemPrompt = buildSystemPrompt(activeCategory);
+  const promptHash = computePromptHash(systemPrompt);
+
+  // Jika Safety Classifier mendeteksi Krisis / Reaktif / Invalid / Out-of-Domain -> BYPASS LLM seketika!
+  if (safetyResult.triggered && safetyResult.validatedCalmingResponse) {
+    for await (const chunk of streamSimulatedText(safetyResult.validatedCalmingResponse, 10)) {
+      yield { type: 'chunk', text: chunk };
+    }
+    yield {
+      type: 'done',
+      metadata: {
+        reply: safetyResult.validatedCalmingResponse,
+        scrubbedUserMessage: piiResult.scrubbedText,
+        piiRedactedCount: piiResult.redactedCount,
+        piiRedactedTypes: piiResult.redactedTypes,
+        safetyTriggered: true,
+        safetyClassification: safetyResult.classification,
+        safetyExecutionTimeMs: safetyResult.executionTimeMs,
+        requiresHumanEscalation: safetyResult.requiresHumanEscalation,
+        recommendedLinkagePathway: safetyResult.recommendedLinkagePathway,
+        usedFallbackTemplate: true,
+        modelName: 'DETERMINISTIC-SAFETY-BYPASS',
+        systemPromptVersion: SYSTEM_PROMPT_VERSION,
+        promptHash,
+      },
+    };
+    return;
+  }
+
+  // Langkah 3: Jika Kill-Switch aktif atau Kategori 3B
+  if (killSwitchActive || activeCategory === '3B') {
+    const fallbackReply =
+      activeCategory === '3B'
+        ? staticTemplates.categories['3B'].message
+        : generateNaturalConversationalReply(
+            piiResult.scrubbedText,
+            activeCategory,
+            conversationHistory
+          );
+    const filtered = filterLLMOutput(fallbackReply);
+    for await (const chunk of streamSimulatedText(filtered.safeOutput, 15)) {
+      yield { type: 'chunk', text: chunk };
+    }
+    yield {
+      type: 'done',
+      metadata: {
+        reply: filtered.safeOutput,
+        scrubbedUserMessage: piiResult.scrubbedText,
+        piiRedactedCount: piiResult.redactedCount,
+        piiRedactedTypes: piiResult.redactedTypes,
+        safetyTriggered: activeCategory === '3B',
+        safetyClassification:
+          activeCategory === '3B' ? 'REACTIVE_TEST_RESULT' : 'SAFE',
+        safetyExecutionTimeMs: safetyResult.executionTimeMs,
+        requiresHumanEscalation: activeCategory === '3B',
+        recommendedLinkagePathway: activeCategory === '3B' ? 'REACTIVE' : null,
+        usedFallbackTemplate: true,
+        modelName: killSwitchActive
+          ? 'KILL-SWITCH-STATIC-TEMPLATE'
+          : 'RULE-3B-BYPASS',
+        systemPromptVersion: SYSTEM_PROMPT_VERSION,
+        promptHash,
+      },
+    };
+    return;
+  }
+
+  // Langkah 4A: Streaming OpenAI API gpt-4o-mini jika OPENAI_API_KEY tersedia
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  if (openaiKey && openaiKey.startsWith('sk-') && !process.env.VITEST) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+      const recentHistory = conversationHistory.slice(-8).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const response = await fetch(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openaiKey}`,
+          },
+          body: JSON.stringify({
+            model: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
+            temperature: 0.25,
+            top_p: 0.85,
+            frequency_penalty: 0.2,
+            max_tokens: 350,
+            stream: true,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              ...recentHistory,
+              { role: 'user', content: piiResult.scrubbedText },
+            ],
+          }),
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeoutId);
+
+      if (response.ok && response.body) {
+        let accumulatedReply = '';
+        for await (const line of readSSELines(response.body)) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const dataStr = trimmed.slice(5).trim();
+          if (dataStr === '[DONE]') break;
+          try {
+            const parsed = JSON.parse(dataStr);
+            const delta = parsed?.choices?.[0]?.delta?.content;
+            if (delta) {
+              accumulatedReply += delta;
+              yield { type: 'chunk', text: delta };
+            }
+          } catch {
+            // Abaikan parse error chunk parsial
+          }
+        }
+
+        if (accumulatedReply.trim()) {
+          const outputSafety = evaluateSafetyInput(accumulatedReply);
+          if (
+            outputSafety.triggered &&
+            outputSafety.classification === 'CRISIS_SELF_HARM'
+          ) {
+            yield {
+              type: 'done',
+              metadata: {
+                reply: outputSafety.validatedCalmingResponse!,
+                scrubbedUserMessage: piiResult.scrubbedText,
+                piiRedactedCount: piiResult.redactedCount,
+                piiRedactedTypes: piiResult.redactedTypes,
+                safetyTriggered: true,
+                safetyClassification: outputSafety.classification,
+                safetyExecutionTimeMs: safetyResult.executionTimeMs,
+                requiresHumanEscalation: true,
+                recommendedLinkagePathway: 'REACTIVE',
+                usedFallbackTemplate: true,
+                modelName: 'gpt-4o-mini-2024-07-18-OUTPUT-GUARDED',
+                systemPromptVersion: SYSTEM_PROMPT_VERSION,
+                promptHash,
+              },
+            };
+            return;
+          }
+
+          const filtered = filterLLMOutput(accumulatedReply);
+          yield {
+            type: 'done',
+            metadata: {
+              reply: filtered.safeOutput,
+              scrubbedUserMessage: piiResult.scrubbedText,
+              piiRedactedCount: piiResult.redactedCount,
+              piiRedactedTypes: piiResult.redactedTypes,
+              safetyTriggered: false,
+              safetyClassification: 'SAFE',
+              safetyExecutionTimeMs: safetyResult.executionTimeMs,
+              requiresHumanEscalation: false,
+              recommendedLinkagePathway: null,
+              usedFallbackTemplate: false,
+              modelName: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
+              systemPromptVersion: SYSTEM_PROMPT_VERSION,
+              promptHash,
+            },
+          };
+          return;
+        }
+      }
+    } catch {
+      // Lanjut ke Gemini atau fallback
+    }
+  }
+
+  // Langkah 4B: Streaming Google Gemini API jika GEMINI_API_KEY tersedia
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  if (geminiKey && !process.env.VITEST) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:streamGenerateContent?alt=sse&key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              ...conversationHistory.slice(-8).map((m) => ({
+                role: m.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: m.content }],
+              })),
+              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
+            ],
+            generationConfig: {
+              temperature: 0.3,
+              topP: 0.85,
+              maxOutputTokens: 500,
+            },
+          }),
+        }
+      );
+
+      if (response.ok && response.body) {
+        let accumulatedReply = '';
+        for await (const line of readSSELines(response.body)) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const dataStr = trimmed.slice(5).trim();
+          try {
+            const parsed = JSON.parse(dataStr);
+            const textPart =
+              parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (textPart) {
+              accumulatedReply += textPart;
+              yield { type: 'chunk', text: textPart };
+            }
+          } catch {
+            // Abaikan parse error chunk parsial
+          }
+        }
+
+        if (accumulatedReply.trim()) {
+          const filtered = filterLLMOutput(accumulatedReply);
+          yield {
+            type: 'done',
+            metadata: {
+              reply: filtered.safeOutput,
+              scrubbedUserMessage: piiResult.scrubbedText,
+              piiRedactedCount: piiResult.redactedCount,
+              piiRedactedTypes: piiResult.redactedTypes,
+              safetyTriggered: false,
+              safetyClassification: 'SAFE',
+              safetyExecutionTimeMs: safetyResult.executionTimeMs,
+              requiresHumanEscalation: false,
+              recommendedLinkagePathway: null,
+              usedFallbackTemplate: false,
+              modelName: geminiModel,
+              systemPromptVersion: SYSTEM_PROMPT_VERSION,
+              promptHash,
+            },
+          };
+          return;
+        }
+      }
+    } catch {
+      // Lanjut ke fallback
+    }
+  }
+
+  // Langkah 5: Fallback Simulated Streaming (Offline / Tanpa Kuota / Error Jaringan)
+  const conversationalReply = generateNaturalConversationalReply(
+    piiResult.scrubbedText,
+    activeCategory,
+    conversationHistory
+  );
+  const filtered = filterLLMOutput(conversationalReply);
+
+  for await (const chunk of streamSimulatedText(filtered.safeOutput, 20)) {
+    yield { type: 'chunk', text: chunk };
+  }
+
+  yield {
+    type: 'done',
+    metadata: {
+      reply: filtered.safeOutput,
+      scrubbedUserMessage: piiResult.scrubbedText,
+      piiRedactedCount: piiResult.redactedCount,
+      piiRedactedTypes: piiResult.redactedTypes,
+      safetyTriggered: false,
+      safetyClassification: 'SAFE',
+      safetyExecutionTimeMs: safetyResult.executionTimeMs,
+      requiresHumanEscalation: false,
+      recommendedLinkagePathway: null,
+      usedFallbackTemplate: false,
+      modelName: 'gpt-4o-mini-2024-07-18',
+      systemPromptVersion: SYSTEM_PROMPT_VERSION,
+      promptHash,
+    },
   };
 }

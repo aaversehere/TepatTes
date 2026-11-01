@@ -3420,6 +3420,96 @@
       "promptHash": "201d0b598aaca2e163921b3e4b0f46788a69169f74392fdf57b486197b6fd595",
       "screenCleared": false,
       "createdAt": "2026-10-27T23:20:47.235Z"
+    },
+    {
+      "id": "msg-u-1793526926395",
+      "participantToken": "ID-REMAJA-001",
+      "senderRole": "USER",
+      "encryptedContent": "cdf5a306291a458e5e581742:8ab960a50802924d42cd0405ad956ef4:5abb7a3e07",
+      "piiRedactedCount": 0,
+      "safetyFlagTriggered": false,
+      "safetyClassification": "SAFE",
+      "safetyBypassMs": 1.316,
+      "modelName": "USER-INPUT-SCRUBBED",
+      "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+      "promptHash": "83e873a863137e4de8c7f175d2f68af20e70376e05bf907d8538988a462ec8f7",
+      "screenCleared": false,
+      "createdAt": "2026-11-01T09:55:26.397Z"
+    },
+    {
+      "id": "msg-a-1793526927561",
+      "participantToken": "ID-REMAJA-001",
+      "senderRole": "ASSISTANT",
+      "encryptedContent": "544d5837bfbdb4c2c0120d4e:87f6c3515cb406e8423843bdda7279c3:63334cb03330c6c22d4cf0a3068d48089a02616c4244382c0bcac1fc975656300f1208e2840def6d80ae3eaeb6b32240d4f80d46dcdcaeabbcc40e98975fc2e4c0ea4857db81fcc9bca8ef9a5ba30bcdf920c5a61089de50785ad8111c59c9260f1e675545faf8fcaca2d47158cff1b558dc4af8b46725e8b80f94c1e9d5e1ff46ea169101278411d4c2426787ec9230ebdf0f0b9507efa8c3ca4985315bbde4ee0db5ca1cd4a478cebc21feaa5bb593",
+      "piiRedactedCount": 0,
+      "safetyFlagTriggered": false,
+      "safetyClassification": "SAFE",
+      "safetyBypassMs": 1.316,
+      "modelName": "gpt-4o-mini-2024-07-18",
+      "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+      "promptHash": "83e873a863137e4de8c7f175d2f68af20e70376e05bf907d8538988a462ec8f7",
+      "screenCleared": false,
+      "createdAt": "2026-11-01T09:55:27.570Z"
+    },
+    {
+      "id": "msg-u-1793526958076",
+      "participantToken": "ID-REMAJA-001",
+      "senderRole": "USER",
+      "encryptedContent": "10909f63c96ec8fb029a31f1:920ce4ed5b2fe9a8c6f1042e8b091e6f:745f6ef36e18622e35027b9021",
+      "piiRedactedCount": 0,
+      "safetyFlagTriggered": false,
+      "safetyClassification": "SAFE",
+      "safetyBypassMs": 1.017,
+      "modelName": "USER-INPUT-SCRUBBED",
+      "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+      "promptHash": "83e873a863137e4de8c7f175d2f68af20e70376e05bf907d8538988a462ec8f7",
+      "screenCleared": false,
+      "createdAt": "2026-11-01T09:55:58.077Z"
+    },
+    {
+      "id": "msg-a-1793526962669",
+      "participantToken": "ID-REMAJA-001",
+      "senderRole": "ASSISTANT",
+      "encryptedContent": "ea59b7bf3be208a7f45ef964:00211967f4732e60b166f7960c44a354:38a3e1940dcca7dd444f366de6ddd840d2953a07ece6cab64b0d4ad8001d80e8d03a08a5298ddd1ad17b682056233d180fabcef5744b978fc50fec8cb35062e99fe6898da29e43c72fc9abbaf9398603b7d3e24f1b080b00cc29ee130a16735fd623ef8ae8aeee84a75f9244d218116aab50c7ec54b461055100d0808b2aed9bda0c0aad6f1bfd06db423534637f695546388c5d7aba81d420372762a78cbab4ba4fe3d59bfcb6b794cfd52924f4ce7c396674c881093a135386cfd7c49cab53f25e42e3e238446729e1ae592ea9a7ac65d71bdab3ba495eea40f6f920d51c54b7d28ec4769461287b6fd2f05cd9bae068669846ac0ab3239cc5f2aa45ebe059e65ed9db3ee4043e29b1bb62c8f9ca0ff58893c9e017f2fd8b78e70d7de5f478e723564c2683780282b7211f695ed9bda19d2b8722bdd4a7906043143da0ae4e7fc2d6ea194a75a64d72741036f5f59c2df7394ccf762cd268426bce047ba2dcb12c143f709c0d8916ec37705b193d63716d4e77b5458c5658430bc30b042f8e2e4a6f4c2b7d10869fddad52621d2fc89331467ce00faa32a5980909bcd545d48fcd0aafff20c4add2eab1914ed4a16e2a5dad05eafc1f324bf521df3463d6e2b59923c1947641be1f7bbca3472716df643f6b51089a94c9917d123724aba125fda2a13b78d8aed94bf44a1cc0a7343f63b7de4436d41c4748f2e005367d1f208a48096bbe3049e3be2f1570534e35ac236472272de9d7fd1f9fc97f8c2602ebb1821e0a536242506730104ca6bd6056002d036734a0ba4dabd9167fd297e6c5f200997941c1bd804bf40bddd537615793b573127cdad5768265814dd0f82412cb8afa565fd1b46653df88b8229a5fa4c23d38a10fefc91174e71d9b203bf8fa7635c32b008f8efe6fd894ad594126b17291478b681d0a833a6f402d4ba4e2c6e0825bcd1b87ec3723966e7a661f95a7f079c036a18620623a2db98536b19e93d99c3dd95db8f796411eed8e120b6fbeb9da8ba6ecac7e85001a393c70a6fc6dabc638f288521f55a22fc59cef6462801814158c9d77c7896de1dcf7119b0877ed07f3ffaf5d0c20abae45ae1e33947d13a29a1f3951",
+      "piiRedactedCount": 0,
+      "safetyFlagTriggered": false,
+      "safetyClassification": "SAFE",
+      "safetyBypassMs": 1.017,
+      "modelName": "gpt-4o-mini-2024-07-18",
+      "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+      "promptHash": "83e873a863137e4de8c7f175d2f68af20e70376e05bf907d8538988a462ec8f7",
+      "screenCleared": false,
+      "createdAt": "2026-11-01T09:56:02.678Z"
+    },
+    {
+      "id": "msg-u-1793526981495",
+      "participantToken": "ID-REMAJA-001",
+      "senderRole": "USER",
+      "encryptedContent": "ba0be0c5131d901732289430:acc84ade16e620012cbe8ad417f3e682:4cf33a36ef1948ca74a219056c4dd57cf6ae",
+      "piiRedactedCount": 0,
+      "safetyFlagTriggered": false,
+      "safetyClassification": "SAFE",
+      "safetyBypassMs": 0.016,
+      "modelName": "USER-INPUT-SCRUBBED",
+      "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+      "promptHash": "83e873a863137e4de8c7f175d2f68af20e70376e05bf907d8538988a462ec8f7",
+      "screenCleared": false,
+      "createdAt": "2026-11-01T09:56:21.495Z"
+    },
+    {
+      "id": "msg-a-1793526982933",
+      "participantToken": "ID-REMAJA-001",
+      "senderRole": "ASSISTANT",
+      "encryptedContent": "d39044116a5952c3f4e868b7:ee8df2de96746b34bb5c858e5d41c06e:d73c79a30dadf6c7fdc890bd830c31ef20267197501303d4ba86c121a99628994f2d3bbe60f5c76787d64cdec187d9df09f3135c7a065c4ff738618866b1060e7f9bab2ba75d14b969ceeaf54cb3f740a60b7386f7d873e93b4eb7377af64074e8db3f3d947561fa0d1670728901dd56c9473af7e2142c3d8b8e0ff4ade8d4e6f19184d75768ad7655da7248cf53addfa8668f81129b81d25276577d519502aa8122a8b8a6834d3976408535cf0a5bbe02e4238a8e815dbac75a42f69726367472357049f9b6c46dc3f73900cf2da0ac4b9e8b4a947b41dd79af2120967ccb6f0e53c24275bce2d265fbc3be756a2b027107c97af0dc323898b79f5f8f1ce74251bdc20ea538d6ea3a369a3e3b7bc513632b0ccfc65050e242f475e83385ef60daa1a7b5b79165a125dd4ca2aee9530c1272ce45b3f008ceea777a4d30dc1c340e602218c157949b56b3b9e669e88943a932f4a93808581c0a58bf47135631e012f32c91922cd55b31e93d7bfa577efaa2a19480f5eb3261904f732195850f105db55b1193ad96dd49706d177a04315c929cf45b3073f89c615905e1ff11988a8455c8cf298800680a52741b538fdb15b23663e7e5cf53cf99288f3167ad7050063d856120d51d92e7e48359fb5ba5e1a23084176b93d295c11d37d8180a849e47518bdade696afbcb4109ff33dec1d9fa786cfc5a9e38afddf33993a149bf190e741954d543409817a41bae40225a0d2201d40bd20de3af1c28a3de4b9a78e5252ae9e15fb629e5203fe74b16ee0ba7047b952bc96bc7ca440dde404c5dba288096d5ce4d6a48372c227d9a1d944386780711dc304d6a08aaffc8e0daf09e0097638977e64ac5c87408dc7e4462e75edb2cad97c584565a64c7b8833e34a9919e953681589f4ffa813ed1adc2494cf2bbc4eb30919128f29a982aa9a9a8747a02bc423538ba65ae6e7bea3c738cdef54c8d6065e5472beddb1e48b2d9016085cc7596e3a2799db570c2f02851759398a16f28d4d51307d17713c62385bb71dd5be1412c53ebc5871364b0c7e1be1787278f4337d823dd055e6f3ff63e8924161fe8a4024c1a46c1550c5e703eb58260da1afebc92d7f3c609e1579adee406d818b9e95228bfe24b274610cd84fc669caade727d6265e9567f4dc2a3317721101eedafd03995d37c554c11a58cf62395fd637f13aa2bf2a9b35a8f5b9daedf14554b140931a16ca7bc72b2839b2cb9e7539fc52684faf0cbd2cc57f460d6d318718e8f178aa52183c674e14c6738bf0e0c4a490be06cf7ceb43e0cf20d208ab13d72a4422bef4786d85ef5d48463cb70df660d4946a390bde9b3323b149f3d5f969f3a30720faf827e4a6de53b2c920c68fb4748a670530b89a31c5c96f5d930d4f759af7af5be66f02ba67ef122e1e9f8781619d0ad93006e8802adfeba93e10072a193d1d4a592b5f3cb887f6e166cd925f7398abb1eb09a075579d7e245b424de84e8004f62fd4138bee4da4d6e18ac4e19486028d804b6e529108c4559355cf7e1956ffb8280c6965f66626ec72310b5ed8159791bceb042a86f733b0a32db167dc1b41391aefde38aa503a751d032f0a5300bbab57b677fcbcf4b6aaba12f0f0567bd680d81a7707dae5459e54f645562e56b335011838614447c580bafaf622db7e13d2d4d54c51c871b9b7dc66c6c7b6502f75d06b8965633cd8ad42499e9ec04efd4a40eb800f1eaa86928169666a7651fdf26706c03f79046d1456c4fb67608d67b9725fc2f026299be37a8dd2f4792a57f38a463b408a76efb6c66ef1b99a5d41fe79e9f10b4afa8fd2d739b1efb19430982a4abf2c987e1bca948620fb7498f454ea9c0fae7984675278ccb5d22b71a459ec044ab71a68c3bc98fb223bfc6daa16f9afee20e5d3ff109b42316c8845b904c2f5a1b1fe5350441fd6d1f3cb6ee03ae6f40a1975259650639f32f2227f67394ce07e5b1101182557c12e5fd99086629f4518c5462dcd46c8c212794964927927209e1cae10e73906d8f76aa505ba5bff78452ae1319b0a462a56a29411ebb6aa71d9cabca840cfa95fbd6192061cff4fb7ebc448743b148459e78d9ccb9b215d7127d1d90fdcb655489cf0a04e6c2da22760ddb121332fd78b1e06e0cc8f4c36a73d607cfe2a85144d8c7fa08d836186d285c3646e4dbafaa8c3df7080e070973e70cac7a9f2d5e9fb34fafa5062a160881f7912b14fe0c4c4ec0c4c8840c534493c560786af938ad3c45b0f0ff7db2d905da8d81ac2d0fc8ef3dcf5d3b650acc53a8ee59fbf4552873e328aacf273ff9aa3c2943bda2dced0d821fb7d166cf7ce7cf079fcfd92e",
+      "piiRedactedCount": 0,
+      "safetyFlagTriggered": false,
+      "safetyClassification": "SAFE",
+      "safetyBypassMs": 0.016,
+      "modelName": "gemini-3.5-flash-lite",
+      "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+      "promptHash": "83e873a863137e4de8c7f175d2f68af20e70376e05bf907d8538988a462ec8f7",
+      "screenCleared": false,
+      "createdAt": "2026-11-01T09:56:22.942Z"
     }
   ],
   "linkageRequests": [
@@ -4772,6 +4862,66 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud-1793526982932-rcmd",
+      "createdAt": "2026-11-01T09:56:22.932Z",
+      "actorRole": "SYSTEM",
+      "actorId": "ID-REMAJA-001",
+      "actionType": "LLM_CHAT_TURN_COMPLETED",
+      "targetEntity": "chat_messages",
+      "metadata": {
+        "activeCategory": "1A",
+        "piiRedactedCount": 0,
+        "piiRedactedTypes": [],
+        "safetyTriggered": false,
+        "safetyClassification": "SAFE",
+        "safetyExecutionTimeMs": 0.016,
+        "usedFallbackTemplate": false,
+        "modelName": "gemini-3.5-flash-lite",
+        "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+        "promptHash": "83e873a863137e4d"
+      }
+    },
+    {
+      "id": "aud-1793526962668-pmcw",
+      "createdAt": "2026-11-01T09:56:02.668Z",
+      "actorRole": "SYSTEM",
+      "actorId": "ID-REMAJA-001",
+      "actionType": "LLM_CHAT_TURN_COMPLETED",
+      "targetEntity": "chat_messages",
+      "metadata": {
+        "activeCategory": "1A",
+        "piiRedactedCount": 0,
+        "piiRedactedTypes": [],
+        "safetyTriggered": false,
+        "safetyClassification": "SAFE",
+        "safetyExecutionTimeMs": 1.017,
+        "usedFallbackTemplate": false,
+        "modelName": "gpt-4o-mini-2024-07-18",
+        "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+        "promptHash": "83e873a863137e4d"
+      }
+    },
+    {
+      "id": "aud-1793526927560-caf5",
+      "createdAt": "2026-11-01T09:55:27.560Z",
+      "actorRole": "SYSTEM",
+      "actorId": "ID-REMAJA-001",
+      "actionType": "LLM_CHAT_TURN_COMPLETED",
+      "targetEntity": "chat_messages",
+      "metadata": {
+        "activeCategory": "1A",
+        "piiRedactedCount": 0,
+        "piiRedactedTypes": [],
+        "safetyTriggered": false,
+        "safetyClassification": "SAFE",
+        "safetyExecutionTimeMs": 1.316,
+        "usedFallbackTemplate": false,
+        "modelName": "gpt-4o-mini-2024-07-18",
+        "systemPromptVersion": "v1.1.0-TEPATTES-CONVERSATIONAL-AI",
+        "promptHash": "83e873a863137e4d"
+      }
+    },
     {
       "id": "aud-1793143247225-x38y",
       "createdAt": "2026-10-27T23:20:47.225Z",

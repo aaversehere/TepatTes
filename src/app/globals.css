@@ -1275,6 +1275,8 @@ select.input-field {
   max-width: 80%;
   font-size: 14px;
   line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
   box-shadow: 0 2px 8px rgba(13, 116, 128, 0.2);
 }
 
@@ -1287,7 +1289,29 @@ select.input-field {
   max-width: 85%;
   font-size: 14px;
   line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.streaming-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background-color: var(--accent);
+  border-radius: 2px;
+  animation: streaming-blink 0.8s infinite ease-in-out;
+}
+
+@keyframes streaming-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
 }
 
 .chat-input-box {
