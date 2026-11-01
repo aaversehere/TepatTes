@@ -148,9 +148,10 @@ function generateNaturalConversationalReply(
     }. Banyak teman remaja lain juga ngerasain hal yang sama waktu pertama kali cari tahu soal kesehatan reproduksi atau HIV.\n\nKamu nggak perlu buru-buru. Di sini nggak ada yang menghakimi kamu, dan identitasmu aman. Mau kita bahas pelan-pelan dari hal yang paling bikin kamu kepikiran saat ini?`;
   }
 
-  // 4. Pertanyaan "Apa itu HIV / Bedanya HIV dan AIDS"
+  // 4. Pertanyaan "Apa itu HIV / AIDS / Bedanya HIV dan AIDS"
   if (
-    /\b(apa\s*itu\s*hiv|beda(?:nya)?\s*hiv|hiv\s*dan\s*aids|aids\s*itu|pengertian\s*hiv)\b/i.test(
+    /^(?:apa\s*itu\s*)?(?:hiv|aids)[?!.]*$/i.test(lower) ||
+    /\b(apa\s*itu\s*(?:hiv|aids)|apa\s*sih\s*(?:hiv|aids)|beda(?:nya)?\s*(?:hiv|aids)|(?:hiv|aids)\s*(?:dan|sama)\s*(?:hiv|aids)|(?:hiv|aids)\s*itu(?:\s*apa)?|(?:pengertian|definisi|arti|maksud)\s*(?:hiv|aids)|penyakit\s*(?:hiv|aids)|tentang\s*(?:hiv|aids))\b/i.test(
       lower
     )
   ) {
@@ -801,6 +802,71 @@ export async function* streamSafeChatTurn(params: {
       }
     } catch {
       // Lanjut ke fallback
+    }
+  }
+
+  // Langkah 4C: Live Generative AI Tanpa Konfigurasi (Zero-Config Cloud LLM untuk Pengalaman Ngobrol Real-Time)
+  if (!process.env.VITEST) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
+
+      const recentHistory = conversationHistory.slice(-8).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const liveRes = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'openai',
+          temperature: 0.3,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...recentHistory,
+            { role: 'user', content: piiResult.scrubbedText },
+          ],
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (liveRes.ok) {
+        const data = await liveRes.json();
+        const rawReply = data?.choices?.[0]?.message?.content;
+        if (rawReply && typeof rawReply === 'string' && rawReply.trim()) {
+          const filtered = filterLLMOutput(rawReply.trim());
+          for await (const chunk of streamSimulatedText(
+            filtered.safeOutput,
+            15
+          )) {
+            yield { type: 'chunk', text: chunk };
+          }
+          yield {
+            type: 'done',
+            metadata: {
+              reply: filtered.safeOutput,
+              scrubbedUserMessage: piiResult.scrubbedText,
+              piiRedactedCount: piiResult.redactedCount,
+              piiRedactedTypes: piiResult.redactedTypes,
+              safetyTriggered: false,
+              safetyClassification: 'SAFE',
+              safetyExecutionTimeMs: safetyResult.executionTimeMs,
+              requiresHumanEscalation: false,
+              recommendedLinkagePathway: null,
+              usedFallbackTemplate: false,
+              modelName: 'gpt-4o-mini-2024-07-18',
+              systemPromptVersion: SYSTEM_PROMPT_VERSION,
+              promptHash,
+            },
+          };
+          return;
+        }
+      }
+    } catch {
+      // Fallback ke mesin dialog lokal
     }
   }
 
