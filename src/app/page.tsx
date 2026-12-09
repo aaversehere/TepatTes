@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   Check,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
@@ -60,52 +61,364 @@ function TepatTesLogo({ size = 28, className = '' }: { size?: number; className?
 // Alias kompatibilitas
 const SenyapMark = TepatTesLogo;
 
-// Data Video Edukasi (Slot yang disiapkan - video masih tahap pembuatan)
+// Data Video Edukasi (Terintegrasi langsung dari folder /public/Video — 28 Episode Lengkap)
+type VideoChapterGroup = 'ALL' | 'BAGIAN_1' | 'BAGIAN_2' | 'BAGIAN_3' | 'BAGIAN_4';
+
 interface VideoItem {
   id: string;
+  episode: number;
   title: string;
   category: string;
+  chapterGroup: Exclude<VideoChapterGroup, 'ALL'>;
   duration: string;
   description: string;
-  status: string;
+  src: string;
+  mimeType: string;
 }
 
 const educationalVideos: VideoItem[] = [
+  // BAGIAN 1: Pengenalan, Dasar Kesehatan & Perlindungan Privasi (Episode 1–7)
   {
     id: 'VID-01',
-    title: 'Pengenalan Aplikasi & Panduan Mandiri',
-    category: 'Dasar & Navigasi',
-    duration: '03:15',
+    episode: 1,
+    title: 'Episode 1 · Pengenalan TepatTes & Ruang Aman Remaja',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:36',
     description:
-      'Memahami tujuan aplikasi, cara mengakses kuesioner, modul materi, serta menjaga privasi penuh selama belajar.',
-    status: 'Tahap Pembuatan',
+      'Memahami tujuan aplikasi TepatTes, panduan belajar mandiri, dan jaminan perlindungan identitas anonim bagi remaja.',
+    src: '/Video/1.mp4',
+    mimeType: 'video/mp4',
   },
   {
     id: 'VID-02',
-    title: 'Mengenal HIV, Mitos vs Fakta & Pencegahan',
-    category: 'Kesehatan Reproduksi',
-    duration: '04:00',
+    episode: 2,
+    title: 'Episode 2 · Mengapa Kesehatan Reproduksi Remaja Penting?',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:28',
     description:
-      'Penjelasan ilmiah mengenai virus HIV, cara penularan yang sebenarnya, mitos yang keliru, dan pentingnya skrining dini.',
-    status: 'Tahap Pembuatan',
+      'Pentingnya literasi kesehatan sejak remaja agar lebih percaya diri menjaga kesehatan diri tanpa rasa takut atau tabu.',
+    src: '/Video/2.mp4',
+    mimeType: 'video/mp4',
   },
   {
     id: 'VID-03',
-    title: 'Tutorial Penggunaan Alat Skrining Mandiri (OraQuick®)',
-    category: 'Panduan Praktis',
-    duration: '03:45',
+    episode: 3,
+    title: 'Episode 3 · Mengenal Apa Itu HIV secara Ilmiah',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:34',
     description:
-      'Langkah-langkah persiapan, teknik usap mukosa gusi tanpa jarum, waktu tunggu 20–40 menit, dan cara membaca garis hasil.',
-    status: 'Tahap Pembuatan',
+      'Penjelasan sederhana mengenai Human Immunodeficiency Virus dan bagaimana virus bekerja menyerang sistem pertahanan tubuh (sel CD4).',
+    src: '/Video/3.mp4',
+    mimeType: 'video/mp4',
   },
   {
     id: 'VID-04',
-    title: 'Memahami Hasil Tes, Masa Jendela & Layanan Rujukan',
-    category: 'Interpretasi & Rujukan',
-    duration: '03:30',
+    episode: 4,
+    title: 'Episode 4 · Perbedaan Mendasar antara HIV dan AIDS',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:31',
     description:
-      'Arti hasil Nonreaktif, Reaktif, atau Invalid, penjelasan masa jendela 12 minggu, serta akses pendampingan konseling ramah remaja.',
-    status: 'Tahap Pembuatan',
+      'Membedakan infeksi virus HIV dengan kondisi AIDS serta bagaimana terapi ARV menjaga orang dengan HIV tetap sehat dan produktif.',
+    src: '/Video/4.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-05',
+    episode: 5,
+    title: 'Episode 5 · Cara Penularan HIV yang Sebenarnya',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:30',
+    description:
+      'Memahami jalur penularan HIV berbasis bukti medis melalui pertukaran cairan tubuh berisiko agar tidak salah kaprah.',
+    src: '/Video/5.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-06',
+    episode: 6,
+    title: 'Episode 6 · Membongkar Mitos Penularan Sehari-hari',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:24',
+    description:
+      'Fakta ilmiah bahwa HIV tidak menular lewat berjabat tangan, pelukan, alat makan bersama, kolam renang, toilet, atau gigitan nyamuk.',
+    src: '/Video/6.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-07',
+    episode: 7,
+    title: 'Episode 7 · Menghapus Stigma & Menjaga Kerahasiaan Data',
+    category: 'Bagian 1 · Dasar & Privasi',
+    chapterGroup: 'BAGIAN_1',
+    duration: '00:30',
+    description:
+      'Mengapa stigma harus dihindari dan bagaimana sistem Token Pseudonim serta Mode Samaran melindungi privasi Anda sepenuhnya.',
+    src: '/Video/7.mp4',
+    mimeType: 'video/mp4',
+  },
+
+  // BAGIAN 2: Pencegahan, Kesiapan Diri & Pengenalan Kit OraQuick® (Episode 8–14)
+  {
+    id: 'VID-08',
+    episode: 8,
+    title: 'Episode 8 · Langkah Pencegahan Komprehensif bagi Remaja',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:27',
+    description:
+      'Prinsip pencegahan perilaku berisiko dan kebiasaan hidup sehat untuk melindungi masa depan remaja.',
+    src: '/Video/8.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-09',
+    episode: 9,
+    title: 'Episode 9 · Mengapa Deteksi & Skrining Dini Sangat Bermanfaat?',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:30',
+    description:
+      'Manfaat mengetahui status kesehatan lebih awal sebagai langkah berani, bijak, dan bertanggung jawab.',
+    src: '/Video/9.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-10',
+    episode: 10,
+    title: 'Episode 10 · Mengenal Skrining Mandiri HIV (HIVST)',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:44',
+    description:
+      'Konsep skrining mandiri sesuai pedoman WHO & Kemenkes RI yang nyaman, praktis, dan dilakukan di ruang privat sendiri.',
+    src: '/Video/10.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-11',
+    episode: 11,
+    title: 'Episode 11 · Cara Kerja OraQuick® Cairan Mukosa Gusi',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:44',
+    description:
+      'Mengapa alat OraQuick® mengusap gusi tanpa jarum suntik: mendeteksi antibodi pada cairan transudat mukosa gusi.',
+    src: '/Video/11.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-12',
+    episode: 12,
+    title: 'Episode 12 · Mengenal Komponen di Dalam Kemasan Kit',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:44',
+    description:
+      'Mengenal bagian bantalan pipih pengusap, jendela baca C/T, tabung penyangga (developer vial), dan dudukan plastik.',
+    src: '/Video/12.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-13',
+    episode: 13,
+    title: 'Episode 13 · Aturan Penyimpanan Suhu Ruang & Cek Kedaluwarsa',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:41',
+    description:
+      'Cara memeriksa keutuhan segel kemasan, tanggal kedaluwarsa, serta menjaga suhu penyimpanan pada 2°C hingga 30°C.',
+    src: '/Video/13.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-14',
+    episode: 14,
+    title: 'Episode 14 · Persiapan Penting 15–30 Menit Sebelum Tes',
+    category: 'Bagian 2 · Pencegahan & Kit',
+    chapterGroup: 'BAGIAN_2',
+    duration: '00:43',
+    description:
+      'Aturan tidak makan, minum, merokok, mengunyah permen, sikat gigi, atau memakai obat kumur minimal 15–30 menit sebelum tes.',
+    src: '/Video/14.mp4',
+    mimeType: 'video/mp4',
+  },
+
+  // BAGIAN 3: Praktik Langkah-demi-Langkah Penggunaan OraQuick® (Episode 15–21)
+  {
+    id: 'VID-15',
+    episode: 15,
+    title: 'Episode 15 · Menyiapkan Ruang Privat & Dudukan Tabung',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:43',
+    description:
+      'Memilih tempat yang tenang, membuka tutup tabung cairan penyangga secara hati-hati agar tidak tumpah, dan memasangnya di penyangga.',
+    src: '/Video/15.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-16',
+    episode: 16,
+    title: 'Episode 16 · Cara Memegang Alat Tes yang Benar',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:44',
+    description:
+      'Mengeluarkan stik dari kemasan dengan memegang gagangnya dan memastikan jari tidak menyentuh bantalan pipih penyerap.',
+    src: '/Video/16.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-17',
+    episode: 17,
+    title: 'Episode 17 · Teknik Mengusap Gusi Atas & Gusi Bawah',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:39',
+    description:
+      'Panduan visual menempelkan dan mengusapkan bantalan pipih 1 kali sepanjang garis gusi luar atas dan 1 kali gusi luar bawah.',
+    src: '/Video/17.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-18',
+    episode: 18,
+    title: 'Episode 18 · Memasukkan Alat ke Tabung Penyangga',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:40',
+    description:
+      'Memastikan ujung bantalan menyentuh dasar tabung developer vial dengan jendela hasil menghadap ke depan.',
+    src: '/Video/18.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-19',
+    episode: 19,
+    title: 'Episode 19 · Mengamati Aliran Cairan & Waktu Tunggu 20–40 Menit',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:44',
+    description:
+      'Cairan merah muda akan naik perlahan di jendela baca; nyalakan pengatur waktu dan baca hasil tepat di menit ke-20 hingga ke-40.',
+    src: '/Video/19.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-20',
+    episode: 20,
+    title: 'Episode 20 · Hal yang Harus Dihindari Saat Menunggu Hasil',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:44',
+    description:
+      'Jangan mencabut alat dari tabung sebelum 20 menit dan jangan membaca hasil apabila sudah melewati batas 40 menit.',
+    src: '/Video/20.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-21',
+    episode: 21,
+    title: 'Episode 21 · Cara Membaca Hasil Nonreaktif (1 Garis pada C)',
+    category: 'Bagian 3 · Tutorial Praktis',
+    chapterGroup: 'BAGIAN_3',
+    duration: '00:43',
+    description:
+      'Interpretasi 1 garis jelas pada huruf C dan kosong pada huruf T sebagai hasil Nonreaktif (antibodi tidak terdeteksi).',
+    src: '/Video/21.mp4',
+    mimeType: 'video/mp4',
+  },
+
+  // BAGIAN 4: Interpretasi Hasil, Masa Jendela & Layanan Konseling PKPR (Episode 22–28)
+  {
+    id: 'VID-22',
+    episode: 22,
+    title: 'Episode 22 · Cara Membaca Hasil Skrining Reaktif (2 Garis C & T)',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:40',
+    description:
+      'Arti munculnya 2 garis pada C dan T (meskipun garis T tipis/samar) sebagai hasil skrining awal yang perlu tes konfirmasi resmi.',
+    src: '/Video/22.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-23',
+    episode: 23,
+    title: 'Episode 23 · Mengenali Hasil Invalid (Garis C Tidak Muncul)',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:44',
+    description:
+      'Mengapa hasil tanpa garis kontrol C dinyatakan tidak sah (Invalid) dan cara mengajukan penggantian kit baru secara anonim.',
+    src: '/Video/23.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-24',
+    episode: 24,
+    title: 'Episode 24 · Memahami Masa Jendela (Window Period) 12 Minggu',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:36',
+    description:
+      'Waktu hingga 12 minggu (3 bulan) yang dibutuhkan tubuh membentuk antibodi dan kapan seseorang perlu melakukan tes ulang.',
+    src: '/Video/24.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-25',
+    episode: 25,
+    title: 'Episode 25 · Mengelola Rasa Gugup & Cemas Saat Skrining',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:44',
+    description:
+      'Teknik menenangkan diri dan pengingat bahwa hasil skrining mandiri adalah langkah awal triase, bukan vonis sendirian.',
+    src: '/Video/25.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-26',
+    episode: 26,
+    title: 'Episode 26 · Cara Membuang Kit Bekas Pakai dengan Aman & Privat',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:32',
+    description:
+      'Menutup kembali tabung penyangga, memasukkan alat ke kantong pembuangan tertutup agar aman dan tetap menjaga kerahasiaan.',
+    src: '/Video/26.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-27',
+    episode: 27,
+    title: 'Episode 27 · Mengenal Layanan Ramah Remaja PKPR Puskesmas',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:42',
+    description:
+      'Mengenal ruang konseling PKPR yang ramah remaja, bebas penghakiman, rahasia, dan gratis untuk konsultasi maupun tes konfirmasi.',
+    src: '/Video/27.mp4',
+    mimeType: 'video/mp4',
+  },
+  {
+    id: 'VID-28',
+    episode: 28,
+    title: 'Episode 28 · Rencana Mandiri TACT & Penutup Rangkaian Edukasi',
+    category: 'Bagian 4 · Hasil & Rujukan PKPR',
+    chapterGroup: 'BAGIAN_4',
+    duration: '00:41',
+    description:
+      'Menyusun komitmen Target, Action, Context, dan Time serta langkah melanjutkan tanya jawab bersama Asisten AI & Modul Bacaan.',
+    src: '/Video/28.mp4',
+    mimeType: 'video/mp4',
   },
 ];
 
@@ -374,6 +687,21 @@ export default function SenyapWebApp() {
   const [isStealthMode, setIsStealthMode] = useState<boolean>(false);
   const [sessionSeconds, setSessionSeconds] = useState<number>(257); // 04:17
 
+  // State Interaktif Micro-Check-In JITAI (PR, PC, ST, SE)
+  const [microCheckinScores, setMicroCheckinScores] = useState({
+    pr: 4,
+    pc: 5,
+    st: 2,
+    se: 4,
+  });
+  const [lastJitaiDecision, setLastJitaiDecision] = useState<{
+    ruleMatched: string;
+    title: string;
+    summary: string;
+    interventionCategory: string;
+  } | null>(null);
+  const [checkinSubmitting, setCheckinSubmitting] = useState<boolean>(false);
+
   // Timer Sesi Berjalan
   useEffect(() => {
     const interval = setInterval(() => {
@@ -463,6 +791,19 @@ export default function SenyapWebApp() {
   const [chatLoading, setChatLoading] = useState<boolean>(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Video Edukasi State (28 Episode dari /public/Video)
+  const [selectedVideoIndex, setSelectedVideoIndex] = useState<number>(0);
+  const [videoFilterGroup, setVideoFilterGroup] = useState<VideoChapterGroup>('ALL');
+  const [completedVideosMap, setCompletedVideosMap] = useState<Record<string, boolean>>({});
+  const [autoPlayNextVideo, setAutoPlayNextVideo] = useState<boolean>(true);
+  const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
+
+  const activeVideo = educationalVideos[selectedVideoIndex] || educationalVideos[0];
+  const watchedVideosCount = useMemo(
+    () => educationalVideos.filter((v) => completedVideosMap[v.id]).length,
+    [completedVideosMap]
+  );
+
   // Modul State
   const [selectedModule, setSelectedModule] = useState<ModuleItem | null>(null);
   const [completedModules, setCompletedModules] = useState<Record<string, boolean>>({});
@@ -470,7 +811,9 @@ export default function SenyapWebApp() {
   // Inisialisasi Tema & Sesi dari LocalStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('senyap_theme') as 'light' | 'dark' | null;
+      const savedTheme =
+        (localStorage.getItem('tepattes_theme') as 'light' | 'dark' | null) ||
+        (localStorage.getItem('senyap_theme') as 'light' | 'dark' | null);
       if (savedTheme) {
         setTheme(savedTheme);
         document.documentElement.setAttribute('data-theme', savedTheme);
@@ -497,6 +840,15 @@ export default function SenyapWebApp() {
         }
       }
 
+      const savedWatched = localStorage.getItem('tepattes_completed_videos');
+      if (savedWatched) {
+        try {
+          setCompletedVideosMap(JSON.parse(savedWatched));
+        } catch {
+          // ignore
+        }
+      }
+
       // Tidak memuat data kuesioner dari localStorage — aplikasi selalu mulai bersih (user baru)
     }
   }, []);
@@ -506,6 +858,7 @@ export default function SenyapWebApp() {
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(newTheme);
     document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('tepattes_theme', newTheme);
     localStorage.setItem('senyap_theme', newTheme);
     showToast(`Beralih ke Mode ${newTheme === 'dark' ? 'Gelap' : 'Terang'}`);
   };
@@ -675,10 +1028,13 @@ export default function SenyapWebApp() {
     showToast('Anda telah keluar dari aplikasi.');
   };
 
-  // Submit Kuesioner Penelitian (Siap untuk sinkronisasi Supabase)
-  const handleQuestionnaireSubmit = (e: React.FormEvent) => {
+  // Submit Kuesioner Penelitian (Sinkronisasi LocalStorage + Backend Store /api/state)
+  const handleQuestionnaireSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setQuestionnaireSubmitted(true);
+
+    const isPosttest = demographics.measurementPhase.toLowerCase().includes('posttest');
+    const phase = isPosttest ? 'POSTTEST' : 'PRETEST';
 
     const submissionPayload = {
       token: currentUser.token,
@@ -710,10 +1066,165 @@ export default function SenyapWebApp() {
       // ignore
     }
 
+    // Sinkronkan ke API backend agar tercatat di store & ekspor SPSS
+    try {
+      await fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'SUBMIT_QUESTIONNAIRE',
+          token: currentUser.token,
+          groupAllocation: currentUser.groupAllocation,
+          phase,
+          isDraft: false,
+          itemAnswers: answers,
+          covariates: {
+            age: demographics.age,
+            gender: demographics.gender,
+            grade: demographics.grade,
+            priorHivInfo: demographics.priorHivInfo,
+            sharedDevice: demographics.sharedDevice,
+          },
+        }),
+      });
+    } catch {
+      // Tetap lanjut bila sedang offline (data sudah aman di localStorage)
+    }
+
     showToast('Kuesioner penelitian berhasil disimpan! Melanjutkan ke Video Edukasi...');
     setTimeout(() => {
       setActiveTab('VIDEO');
     }, 700);
+  };
+
+  // Submit Micro-Check-In & Evaluasi Mesin Aturan JITAI (DP1, DP2, DP3)
+  const handleSubmitMicroCheckin = async () => {
+    if (checkinSubmitting) return;
+    setCheckinSubmitting(true);
+
+    const dp =
+      simulatedDay === 'H4'
+        ? 'DP2'
+        : simulatedDay === 'H8'
+        ? 'DP3'
+        : 'DP1';
+
+    try {
+      const res = await fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'SUBMIT_CHECKIN',
+          token: currentUser.token,
+          groupAllocation: currentUser.groupAllocation,
+          decisionPoint: dp,
+          prScore: microCheckinScores.pr,
+          pcScore: microCheckinScores.pc,
+          stScore: microCheckinScores.st,
+          seScore: microCheckinScores.se,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.decision) {
+          setLastJitaiDecision({
+            ruleMatched: data.decision.ruleMatched,
+            title: data.decision.title,
+            summary: data.decision.summary,
+            interventionCategory: data.decision.interventionCategory,
+          });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `jitai-${Date.now()}`,
+              sender: 'assistant',
+              text: `[Intervensi Adaptif JITAI • Kategori ${data.decision.ruleMatched}: ${data.decision.interventionCategory}]\n\n${data.decision.staticTemplateMessage}`,
+              time: 'Baru saja',
+            },
+          ]);
+          showToast(
+            `Evaluasi JITAI ${dp} selesai: Kategori ${data.decision.ruleMatched} aktif!`
+          );
+          return;
+        }
+      }
+      showToast('Respons Micro-Check-In berhasil dicatat.');
+    } catch {
+      showToast('Respons Micro-Check-In tersimpan secara lokal.');
+    } finally {
+      setCheckinSubmitting(false);
+    }
+  };
+
+  // Tandai Video Edukasi Selesai Ditonton (Sinkron LocalStorage + Backend API)
+  const handleMarkVideoCompleted = async (videoId: string, silent = false) => {
+    setCompletedVideosMap((prev) => {
+      const next = { ...prev, [videoId]: true };
+      try {
+        localStorage.setItem('tepattes_completed_videos', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    if (!silent) {
+      showToast('Video ditandai selesai ditonton!');
+    }
+
+    try {
+      await fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'COMPLETE_VIDEO',
+          token: currentUser.token,
+          groupAllocation: currentUser.groupAllocation,
+          videoId,
+        }),
+      });
+    } catch {
+      // ignore offline
+    }
+  };
+
+  const handleVideoEnded = () => {
+    handleMarkVideoCompleted(activeVideo.id, true);
+    if (autoPlayNextVideo && selectedVideoIndex < educationalVideos.length - 1) {
+      const nextIdx = selectedVideoIndex + 1;
+      setSelectedVideoIndex(nextIdx);
+      showToast(`Melanjutkan otomatis ke Episode ${nextIdx + 1}...`);
+    } else {
+      showToast(`Episode ${activeVideo.episode} selesai ditonton!`);
+    }
+  };
+
+  // Hapus Cepat Riwayat Layar Chat (Sinkron ke UI & Backend)
+  const handleClearChatHistory = async () => {
+    setMessages([
+      {
+        id: `reset-${Date.now()}`,
+        sender: 'assistant',
+        text: 'Riwayat percakapan telah dibersihkan. Silakan tanyakan hal baru seputar kesehatan atau panduan aplikasi.',
+        time: 'Baru saja',
+      },
+    ]);
+    showToast('Riwayat layar percakapan telah dibersihkan.');
+
+    try {
+      await fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CLEAR_SCREEN_HISTORY',
+          token: currentUser.token,
+          groupAllocation: currentUser.groupAllocation,
+        }),
+      });
+    } catch {
+      // ignore offline
+    }
   };
 
   // Kirim Pesan Chatbot (Real-Time Streaming SSE)
@@ -1453,6 +1964,12 @@ export default function SenyapWebApp() {
             <Video />
             <span>Video Edukasi</span>
           </span>
+          <span
+            className={`pill ${watchedVideosCount === educationalVideos.length ? 'pos' : 'teal'}`}
+            style={{ height: 20, fontSize: 10.5, padding: '0 6px' }}
+          >
+            {watchedVideosCount}/{educationalVideos.length}
+          </span>
         </button>
 
         <button
@@ -1662,6 +2179,17 @@ export default function SenyapWebApp() {
                 <Lock size={12} />
                 <span>Sesi Rahasia</span>
               </span>
+
+              <button
+                type="button"
+                className="mobile-samaran-btn"
+                onClick={() => setIsStealthMode(true)}
+                title="Aktifkan Mode Samaran (Tampilan Catatan Biologi)"
+                style={{ height: 32 }}
+              >
+                <Eye size={13} />
+                <span>Samaran</span>
+              </button>
             </div>
           </div>
 
@@ -1858,7 +2386,15 @@ export default function SenyapWebApp() {
                       <div className="likert-circles-container">
                         <div className="likert-circles-row">
                           {[1, 2, 3, 4, 5].map((v) => (
-                            <button key={v} type="button" className={`likert-circle-btn ${v === 4 ? 'active' : ''}`} onClick={() => showToast('Tanggapan risiko (PR) dicatat')}>
+                            <button
+                              key={v}
+                              type="button"
+                              className={`likert-circle-btn ${v === microCheckinScores.pr ? 'active' : ''}`}
+                              onClick={() => {
+                                setMicroCheckinScores((prev) => ({ ...prev, pr: v }));
+                                showToast(`Tanggapan risiko (PR = ${v}) dipilih`);
+                              }}
+                            >
                               {v}
                             </button>
                           ))}
@@ -1873,19 +2409,27 @@ export default function SenyapWebApp() {
                     <div className="mockup-question-card">
                       <div className="mockup-question-header">
                         <span className="mockup-item-code">PC</span>
-                        <p className="mockup-item-text">Privacy Concern: Apakah Anda merasa nyaman dengan tingkat kerahasiaan dan privasi data Anda saat ini?</p>
+                        <p className="mockup-item-text">Privacy Concern: Seberapa besar kekhawatiran Anda terhadap kerahasiaan data atau privasi perangkat saat mencari informasi kesehatan?</p>
                       </div>
                       <div className="likert-circles-container">
                         <div className="likert-circles-row">
                           {[1, 2, 3, 4, 5].map((v) => (
-                            <button key={v} type="button" className={`likert-circle-btn ${v === 5 ? 'active' : ''}`} onClick={() => showToast('Tanggapan privasi (PC) dicatat')}>
+                            <button
+                              key={v}
+                              type="button"
+                              className={`likert-circle-btn ${v === microCheckinScores.pc ? 'active' : ''}`}
+                              onClick={() => {
+                                setMicroCheckinScores((prev) => ({ ...prev, pc: v }));
+                                showToast(`Tanggapan kekhawatiran privasi (PC = ${v}) dipilih`);
+                              }}
+                            >
                               {v}
                             </button>
                           ))}
                         </div>
                         <div className="likert-anchors-row">
-                          <span>Sangat Cemas</span>
-                          <span>Sangat Tenang</span>
+                          <span>Sangat Tenang (1)</span>
+                          <span>Sangat Khawatir (5)</span>
                         </div>
                       </div>
                     </div>
@@ -1898,7 +2442,15 @@ export default function SenyapWebApp() {
                       <div className="likert-circles-container">
                         <div className="likert-circles-row">
                           {[1, 2, 3, 4, 5].map((v) => (
-                            <button key={v} type="button" className={`likert-circle-btn ${v === 4 ? 'active' : ''}`} onClick={() => showToast('Tanggapan efikasi (SE) dicatat')}>
+                            <button
+                              key={v}
+                              type="button"
+                              className={`likert-circle-btn ${v === microCheckinScores.se ? 'active' : ''}`}
+                              onClick={() => {
+                                setMicroCheckinScores((prev) => ({ ...prev, se: v }));
+                                showToast(`Tanggapan efikasi diri (SE = ${v}) dipilih`);
+                              }}
+                            >
                               {v}
                             </button>
                           ))}
@@ -1908,6 +2460,48 @@ export default function SenyapWebApp() {
                           <span>Sangat Yakin</span>
                         </div>
                       </div>
+                    </div>
+
+                    {lastJitaiDecision && (
+                      <div
+                        className="panel tint-teal"
+                        style={{
+                          padding: '14px 16px',
+                          borderRadius: 'var(--radius-inner)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>
+                            Hasil Keputusan JITAI: Kategori {lastJitaiDecision.ruleMatched}
+                          </span>
+                          <span className="pill teal" style={{ height: 22, fontSize: 11 }}>
+                            {lastJitaiDecision.interventionCategory}
+                          </span>
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text)', marginBottom: 4 }}>
+                          {lastJitaiDecision.title}
+                        </div>
+                        <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
+                          {lastJitaiDecision.summary}
+                        </p>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+                      <button
+                        type="button"
+                        className="btn primary"
+                        disabled={checkinSubmitting}
+                        onClick={handleSubmitMicroCheckin}
+                        style={{ height: 42, padding: '0 20px' }}
+                      >
+                        <Zap size={15} />
+                        <span>
+                          {checkinSubmitting
+                            ? 'Mengevaluasi Aturan JITAI...'
+                            : 'Kirim Micro-Check-In & Evaluasi JITAI'}
+                        </span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -2556,7 +3150,7 @@ export default function SenyapWebApp() {
           )}
 
           {/* ===============================================================
-              2. HALAMAN VIDEO EDUKASI (Sederhana, Bersih, Slot Siap Pakai)
+              2. HALAMAN VIDEO EDUKASI (28 Episode Lengkap dari /public/Video)
              =============================================================== */}
           {activeTab === 'VIDEO' && (
             <div>
@@ -2564,13 +3158,15 @@ export default function SenyapWebApp() {
                 <div>
                   <h1>Video Edukasi</h1>
                   <p className="sub">
-                    Kumpulan materi video edukasi seputar kesehatan reproduksi,
-                    prosedur skrining mandiri, dan panduan penggunaan aplikasi.
-                    Slot video telah disiapkan dan siap disematkan ketika materi
-                    video final telah selesai dibuat.
+                    Rangkaian 28 video pendek edukasi kesehatan reproduksi, prosedur
+                    skrining mandiri OraQuick®, interpretasi hasil, serta layanan
+                    rujukan ramah remaja PKPR.
                   </p>
                 </div>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span className="pill teal" style={{ height: 34, padding: '0 12px', fontWeight: 700 }}>
+                    {watchedVideosCount} / {educationalVideos.length} Ditonton
+                  </span>
                   <button
                     type="button"
                     onClick={() => setActiveTab('CHATBOT')}
@@ -2582,98 +3178,366 @@ export default function SenyapWebApp() {
                 </div>
               </div>
 
-              {/* Grid Kartu Video Edukasi */}
-              <div className="sheet-grid">
-                {educationalVideos.map((video, idx) => (
-                  <div key={video.id} className="col-6">
-                    <div className="panel" style={{ height: '100%' }}>
-                      {/* Video Player Placeholder Frame */}
-                      <div className="video-frame-placeholder">
-                        <div
-                          style={{
-                            width: 60,
-                            height: 60,
-                            borderRadius: '50%',
-                            background: 'var(--accent)',
-                            color: '#ffffff',
-                            display: 'grid',
-                            placeItems: 'center',
-                            boxShadow: '0 4px 16px rgba(13, 116, 128, 0.3)',
-                          }}
-                        >
-                          <Play size={26} style={{ marginLeft: 3 }} />
-                        </div>
-                        <div style={{ textAlign: 'center', padding: '0 16px' }}>
-                          <span
-                            className="pill warn"
-                            style={{ marginBottom: 6, fontSize: 11 }}
-                          >
-                            {video.status}
-                          </span>
-                          <div
-                            style={{
-                              fontSize: 12.5,
-                              color: 'var(--muted)',
-                              fontWeight: 500,
-                            }}
-                          >
-                            Slot Video #{idx + 1} · Estimasi Durasi: {video.duration}
-                          </div>
-                        </div>
-                      </div>
+              {/* Progress Bar Menonton Video */}
+              <div className="panel" style={{ padding: '14px 18px', marginBottom: 18 }}>
+                <div className="progress-meta-row" style={{ marginBottom: 6 }}>
+                  <span>
+                    Kemajuan Menonton Materi: <strong>{watchedVideosCount}</strong> dari{' '}
+                    <strong>{educationalVideos.length} Episode</strong>
+                  </span>
+                  <span className="pct">
+                    {Math.round((watchedVideosCount / educationalVideos.length) * 100)}%
+                  </span>
+                </div>
+                <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                  <div
+                    className="slim-progress-fill"
+                    style={{
+                      width: `${Math.round((watchedVideosCount / educationalVideos.length) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
 
-                      {/* Info Video */}
-                      <div style={{ marginTop: 16 }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                            marginBottom: 6,
-                          }}
-                        >
-                          <span className="pill teal">{video.category}</span>
-                          <span
-                            style={{
-                              fontSize: 12,
-                              fontWeight: 600,
-                              color: 'var(--muted)',
-                            }}
-                          >
-                            {video.duration}
-                          </span>
-                        </div>
-                        <h3
-                          style={{
-                            fontSize: 16,
-                            fontWeight: 700,
-                            margin: '8px 0 6px',
-                            color: 'var(--text)',
-                          }}
-                        >
-                          {video.title}
-                        </h3>
-                        <p
-                          style={{
-                            fontSize: 13.5,
-                            color: 'var(--muted)',
-                            margin: 0,
-                            lineHeight: 1.5,
-                          }}
-                        >
-                          {video.description}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+              {/* Filter Bagian / Bab Video */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  overflowX: 'auto',
+                  paddingBottom: 10,
+                  marginBottom: 12,
+                }}
+              >
+                {(
+                  [
+                    { code: 'ALL', label: 'Semua Episode (28)' },
+                    { code: 'BAGIAN_1', label: 'Bagian 1 · Dasar & Privasi (1–7)' },
+                    { code: 'BAGIAN_2', label: 'Bagian 2 · Pencegahan & Kit (8–14)' },
+                    { code: 'BAGIAN_3', label: 'Bagian 3 · Tutorial Praktis (15–21)' },
+                    { code: 'BAGIAN_4', label: 'Bagian 4 · Hasil & PKPR (22–28)' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.code}
+                    type="button"
+                    onClick={() => setVideoFilterGroup(tab.code)}
+                    className={`btn ${videoFilterGroup === tab.code ? 'primary' : ''}`}
+                    style={{
+                      height: 34,
+                      padding: '0 14px',
+                      fontSize: 12.5,
+                      borderRadius: 999,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
                 ))}
               </div>
 
-              {/* Navigasi Lanjut */}
+              {/* Layout Utama: Player Video (Kiri/Atas) + Daftar Playlist Episode (Kanan/Bawah) */}
+              <div className="video-learning-layout">
+                {/* Kolom Pemutar Video */}
+                <div className="panel" style={{ padding: 16 }}>
+                  <div className="video-player-stage">
+                    <video
+                      key={activeVideo.src}
+                      ref={videoPlayerRef}
+                      className="video-player-element"
+                      src={`${activeVideo.src}#t=0.05`}
+                      controls
+                      playsInline
+                      preload="auto"
+                      autoPlay
+                      onEnded={handleVideoEnded}
+                    >
+                      Peramban Anda tidak mendukung pemutar video HTML5.
+                    </video>
+                  </div>
+
+                  {/* Informasi & Navigasi Episode Aktif */}
+                  <div style={{ marginTop: 14 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <span className="pill teal">{activeVideo.category}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: 'var(--muted)',
+                            fontFamily: 'var(--font-code)',
+                          }}
+                        >
+                          Durasi {activeVideo.duration}
+                        </span>
+                        {completedVideosMap[activeVideo.id] && (
+                          <span className="pill pos" style={{ height: 22, fontSize: 11 }}>
+                            <Check size={12} />
+                            <span>Selesai</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <h2
+                      style={{
+                        fontSize: 16.5,
+                        fontWeight: 800,
+                        margin: '0 0 6px',
+                        color: 'var(--text)',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      {activeVideo.title}
+                    </h2>
+                    <p
+                      style={{
+                        fontSize: 13.5,
+                        color: 'var(--muted)',
+                        margin: '0 0 14px',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      {activeVideo.description}
+                    </p>
+
+                    {/* Kontrol Sebelumnya / Tandai Selesai / Berikutnya */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        paddingTop: 12,
+                        borderTop: '1px solid var(--border)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={selectedVideoIndex === 0}
+                        onClick={() => setSelectedVideoIndex((i) => Math.max(0, i - 1))}
+                        style={{ height: 36, padding: '0 12px', fontSize: 12.5 }}
+                      >
+                        <ChevronLeft size={15} />
+                        <span>Sebelumnya</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`btn ${completedVideosMap[activeVideo.id] ? 'pos' : ''}`}
+                        onClick={() => handleMarkVideoCompleted(activeVideo.id)}
+                        style={{ height: 36, padding: '0 12px', fontSize: 12.5 }}
+                      >
+                        <Check size={14} />
+                        <span>
+                          {completedVideosMap[activeVideo.id] ? 'Sudah Ditonton' : 'Tandai Selesai'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn primary"
+                        disabled={selectedVideoIndex >= educationalVideos.length - 1}
+                        onClick={() =>
+                          setSelectedVideoIndex((i) =>
+                            Math.min(educationalVideos.length - 1, i + 1)
+                          )
+                        }
+                        style={{ height: 36, padding: '0 12px', fontSize: 12.5 }}
+                      >
+                        <span>Berikutnya</span>
+                        <ChevronRight size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kolom Daftar Putar (Playlist 28 Episode) */}
+                <div className="panel" style={{ padding: 18 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      marginBottom: 14,
+                      paddingBottom: 12,
+                      borderBottom: '1px solid var(--border)',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div>
+                      <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: 0, color: 'var(--text)' }}>
+                        Daftar Materi Video
+                      </h3>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                        Klik episode di bawah untuk memutar video secara langsung
+                      </div>
+                    </div>
+
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: 'var(--muted)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={autoPlayNextVideo}
+                        onChange={(e) => setAutoPlayNextVideo(e.target.checked)}
+                        style={{ accentColor: 'var(--accent)' }}
+                      />
+                      <span>Putar Otomatis Lanjut</span>
+                    </label>
+                  </div>
+
+                  <div className="video-playlist-scroll">
+                    {educationalVideos
+                      .filter(
+                        (v) =>
+                          videoFilterGroup === 'ALL' || v.chapterGroup === videoFilterGroup
+                      )
+                      .map((video) => {
+                        const realIdx = video.episode - 1;
+                        const isPlaying = realIdx === selectedVideoIndex;
+                        const isWatched = Boolean(completedVideosMap[video.id]);
+
+                        return (
+                          <button
+                            key={video.id}
+                            type="button"
+                            onClick={() => setSelectedVideoIndex(realIdx)}
+                            className={`video-episode-item ${isPlaying ? 'active' : ''}`}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
+                              <div
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: '50%',
+                                  background: isPlaying
+                                    ? 'var(--accent)'
+                                    : isWatched
+                                    ? 'var(--pill-positive-bg)'
+                                    : 'var(--raised)',
+                                  color: isPlaying
+                                    ? '#ffffff'
+                                    : isWatched
+                                    ? 'var(--positive)'
+                                    : 'var(--muted)',
+                                  border: `1px solid ${
+                                    isPlaying
+                                      ? 'var(--accent)'
+                                      : isWatched
+                                      ? 'var(--pill-positive-border)'
+                                      : 'var(--border)'
+                                  }`,
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  fontWeight: 800,
+                                  fontSize: 12.5,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {isPlaying ? (
+                                  <Play size={14} style={{ marginLeft: 1 }} />
+                                ) : isWatched ? (
+                                  <Check size={15} />
+                                ) : (
+                                  video.episode
+                                )}
+                              </div>
+
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div
+                                  style={{
+                                    fontSize: 13.5,
+                                    fontWeight: isPlaying ? 800 : 700,
+                                    color: isPlaying ? 'var(--accent)' : 'var(--text)',
+                                    marginBottom: 2,
+                                    lineHeight: 1.35,
+                                  }}
+                                >
+                                  {video.title}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: 'var(--muted)',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {video.description}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'flex-end',
+                                gap: 4,
+                                flexShrink: 0,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  color: isPlaying ? 'var(--accent)' : 'var(--muted)',
+                                  fontFamily: 'var(--font-code)',
+                                }}
+                              >
+                                {video.duration}
+                              </span>
+                              {isPlaying ? (
+                                <span
+                                  className="pill teal"
+                                  style={{ height: 18, fontSize: 10, padding: '0 6px' }}
+                                >
+                                  Diputar
+                                </span>
+                              ) : isWatched ? (
+                                <span
+                                  className="pill pos"
+                                  style={{ height: 18, fontSize: 10, padding: '0 6px' }}
+                                >
+                                  Selesai
+                                </span>
+                              ) : null}
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Navigasi Lanjut ke Chatbot */}
               <div
                 style={{
-                  marginTop: 28,
+                  marginTop: 24,
                   padding: '20px 24px',
                   borderRadius: 'var(--radius-card)',
                   background: 'var(--surface)',
@@ -2691,7 +3555,7 @@ export default function SenyapWebApp() {
                   </div>
                   <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
                     Jika Anda memiliki pertanyaan mengenai materi di atas, tanyakan
-                    langsung pada Chatbot kami.
+                    langsung pada Chatbot AI kami.
                   </div>
                 </div>
                 <button
@@ -2917,16 +3781,7 @@ export default function SenyapWebApp() {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setMessages([
-                        {
-                          id: `reset-${Date.now()}`,
-                          sender: 'assistant',
-                          text: 'Riwayat percakapan telah dibersihkan. Silakan tanyakan hal baru seputar kesehatan atau panduan aplikasi.',
-                          time: 'Baru saja',
-                        },
-                      ])
-                    }
+                    onClick={handleClearChatHistory}
                     className="btn"
                     style={{ height: 32, padding: '0 10px', fontSize: 12 }}
                     title="Bersihkan riwayat obrolan"

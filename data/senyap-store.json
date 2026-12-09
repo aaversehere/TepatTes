@@ -2809,6 +2809,29 @@
       "activeCategory": "1A",
       "completedVideos": [],
       "createdAt": "2026-10-26T08:26:50.812Z"
+    },
+    {
+      "id": "p-custom-1796843955471",
+      "username": "anonim-6170",
+      "passwordHash": "",
+      "token": "ANONIM-6170",
+      "tokenHash": "cb2cc70f3909cbd7d08195ef74a9656fc42fbfb9632216b1639a94d6b9796676",
+      "clusterCode": "CLUSTER-INT-01",
+      "groupAllocation": "INTERVENTION",
+      "consentGiven": true,
+      "consentAgeCategory": "ASSENT_15_17",
+      "parentalConsentWaiver": true,
+      "consentTimestamp": "2026-12-09T19:19:15.471Z",
+      "withdrawnAt": null,
+      "eligible": true,
+      "currentDay": 1,
+      "waitlistCrossoverUnlocked": false,
+      "covariates": null,
+      "activeCategory": "1A",
+      "completedVideos": [
+        "VID-28"
+      ],
+      "createdAt": "2026-12-09T19:19:15.471Z"
     }
   ],
   "questionnaires": [
@@ -4862,6 +4885,17 @@
     }
   ],
   "auditLogs": [
+    {
+      "id": "aud-1796843955499-5gm7",
+      "createdAt": "2026-12-09T19:19:15.499Z",
+      "actorRole": "PARTICIPANT",
+      "actorId": "ANONIM-6170",
+      "actionType": "VIDEO_MODULE_COMPLETED",
+      "targetEntity": "participants",
+      "metadata": {
+        "videoId": "VID-28"
+      }
+    },
     {
       "id": "aud-1793526982932-rcmd",
       "createdAt": "2026-11-01T09:56:22.932Z",

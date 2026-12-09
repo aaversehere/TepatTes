@@ -259,12 +259,45 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const participant = state.participants.find((p) => p.token === cleanToken);
-  if (!participant && action !== 'TOGGLE_KILL_SWITCH' && action !== 'UPDATE_LINKAGE_STATUS') {
-    return NextResponse.json(
-      { error: 'Token peserta tidak ditemukan dalam kohort N=130.' },
-      { status: 404 }
-    );
+  let participant = state.participants.find(
+    (p) =>
+      p.token.toUpperCase() === cleanToken ||
+      p.username.toUpperCase() === cleanToken
+  );
+
+  // Auto-provision jika peserta menggunakan username acak mandiri (misal Bintang-6789)
+  if (
+    !participant &&
+    cleanToken &&
+    action !== 'TOGGLE_KILL_SWITCH' &&
+    action !== 'UPDATE_LINKAGE_STATUS'
+  ) {
+    const now = new Date().toISOString();
+    const groupChoice =
+      body.groupAllocation === 'CONTROL' ? 'CONTROL' : 'INTERVENTION';
+    participant = {
+      id: `p-custom-${Date.now()}`,
+      username: cleanToken.toLowerCase(),
+      passwordHash: '',
+      token: cleanToken,
+      tokenHash: hashToken(cleanToken),
+      clusterCode:
+        groupChoice === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01',
+      groupAllocation: groupChoice,
+      consentGiven: true,
+      consentAgeCategory: 'ASSENT_15_17',
+      parentalConsentWaiver: true,
+      consentTimestamp: now,
+      withdrawnAt: null,
+      eligible: true,
+      currentDay: 1,
+      waitlistCrossoverUnlocked: false,
+      covariates: null,
+      activeCategory: '1A',
+      completedVideos: [],
+      createdAt: now,
+    };
+    state.participants.push(participant);
   }
 
   // 1. Explicit Digital Consent (Assent 15-17 vs Adult 18-19)

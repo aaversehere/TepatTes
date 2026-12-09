@@ -4,7 +4,10 @@ const DEFAULT_DEV_KEY_HEX =
   '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
 
 function getEncryptionKey(): Buffer {
-  const hex = process.env.ENCRYPTION_KEY_HEX || DEFAULT_DEV_KEY_HEX;
+  const hex =
+    process.env.AES_ENCRYPTION_KEY ||
+    process.env.ENCRYPTION_KEY_HEX ||
+    DEFAULT_DEV_KEY_HEX;
   const clean = hex.trim().padEnd(64, '0').slice(0, 64);
   return Buffer.from(clean, 'hex');
 }

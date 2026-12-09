@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { encryptAES256 } from '@/lib/crypto';
 import { generateSafeChatTurn, streamSafeChatTurn } from '@/lib/llm-service';
+import { scrubPII } from '@/lib/pii-scrubber';
 import {
   appendAuditLog,
   getDecryptedChatForParticipant,
@@ -24,8 +25,37 @@ export async function POST(req: NextRequest) {
   }
 
   const state = loadStore();
-  const participant =
-    state.participants.find((p) => p.token === token) || state.participants[0];
+  let participant = state.participants.find(
+    (p) => p.token.toUpperCase() === token || p.username.toUpperCase() === token
+  );
+
+  // Auto-provision peserta baru jika menggunakan username acak mandiri (misal Bintang-6789)
+  // agar riwayat obrolan terisolasi per pengguna dan tidak tercampur ke ID-REMAJA-001
+  if (!participant) {
+    const now = new Date().toISOString();
+    participant = {
+      id: `p-custom-${Date.now()}`,
+      username: token.toLowerCase(),
+      passwordHash: '',
+      token,
+      tokenHash: token,
+      clusterCode: 'CLUSTER-INT-01',
+      groupAllocation: 'INTERVENTION',
+      consentGiven: true,
+      consentAgeCategory: 'ASSENT_15_17',
+      parentalConsentWaiver: true,
+      consentTimestamp: now,
+      withdrawnAt: null,
+      eligible: true,
+      currentDay: 1,
+      waitlistCrossoverUnlocked: false,
+      covariates: null,
+      activeCategory: '1A',
+      completedVideos: [],
+      createdAt: now,
+    };
+    state.participants.push(participant);
+  }
 
   const existingMessages = getDecryptedChatForParticipant(
     state,
@@ -128,15 +158,16 @@ export async function POST(req: NextRequest) {
 
         for await (const chunk of streamGenerator) {
           if (chunk.type === 'chunk') {
-            // Simpan pesan user saat stream mulai mengalir pertama kali
+            // Simpan pesan user yang sudah di-scrub PII saat stream mulai mengalir pertama kali
             if (!userSaved) {
               userSaved = true;
+              const scrubbedInitial = scrubPII(rawMessage);
               state.chatMessages.push({
                 id: `msg-u-${Date.now()}`,
                 participantToken: participant.token,
                 senderRole: 'USER',
-                encryptedContent: encryptAES256(rawMessage),
-                piiRedactedCount: 0,
+                encryptedContent: encryptAES256(scrubbedInitial.scrubbedText),
+                piiRedactedCount: scrubbedInitial.redactedCount,
                 safetyFlagTriggered: false,
                 safetyClassification: 'SAFE',
                 safetyBypassMs: 0,
