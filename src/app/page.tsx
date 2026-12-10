@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bell,
   BookOpen,
   Check,
   ChevronLeft,
@@ -10,27 +9,58 @@ import {
   Clock,
   Copy,
   Eye,
-  EyeOff,
-  FileText,
   Lock,
   LogOut,
   Menu,
-  MessageCircle,
   Moon,
   Play,
   RotateCcw,
   Send,
-  Settings,
   Shield,
-  ShieldCheck,
-  Sparkles,
   Sun,
   User,
-  Video,
   X,
-  Zap,
 } from 'lucide-react';
+import {
+  IconConsult,
+  IconCounselorAvatar,
+  IconLibrary,
+  IconShieldLock,
+  IconSliders,
+  IconStealth,
+  IconSurvey,
+  IconVideoPlay,
+} from '@/components/icons/TepatTesIcons';
 import questionnaireSeed from '@/config/questionnaire.seed.json';
+
+/**
+ * Perender format teks Markdown ringan (tebal **...**, miring *...*, dan baris daftar)
+ * sehingga respons Chatbot AI tidak pernah menampilkan tanda bintang mentah (**HIV**).
+ */
+function renderFormattedChatText(rawText: string): React.ReactNode {
+  if (!rawText) return null;
+
+  const parseInline = (line: string, lineKey: string) => {
+    const tokens = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+    return tokens.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return <strong key={`${lineKey}-b-${idx}`}>{part.slice(2, -2)}</strong>;
+      }
+      if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+        return <em key={`${lineKey}-i-${idx}`}>{part.slice(1, -1)}</em>;
+      }
+      return <React.Fragment key={`${lineKey}-t-${idx}`}>{part}</React.Fragment>;
+    });
+  };
+
+  const lines = rawText.split('\n');
+  return lines.map((line, i) => (
+    <React.Fragment key={`ln-${i}`}>
+      {parseInline(line, `ln-${i}`)}
+      {i < lines.length - 1 && <br />}
+    </React.Fragment>
+  ));
+}
 
 type AppTab = 'KUESIONER' | 'VIDEO' | 'CHATBOT' | 'MODUL';
 
@@ -49,8 +79,10 @@ function TepatTesLogo({ size = 28, className = '' }: { size?: number; className?
         width: size,
         height: size,
         objectFit: 'contain',
-        borderRadius: Math.max(6, Math.round(size * 0.22)),
-        boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+        borderRadius: Math.max(8, Math.round(size * 0.25)),
+        border: '2px solid var(--border)',
+        background: 'var(--surface)',
+        boxShadow: '2px 2px 0px var(--shadow-color)',
         flexShrink: 0,
         display: 'inline-block',
       }}
@@ -725,7 +757,7 @@ export default function SenyapWebApp() {
       });
     });
     setAnswers(newAnswers);
-    showToast('⚡ Jawaban simulasi 30 butir berhasil diisi otomatis!');
+    showToast('Jawaban simulasi 30 butir telah diisi.');
   };
 
   // Handler Pilih Simulasi Hari
@@ -853,6 +885,82 @@ export default function SenyapWebApp() {
     }
   }, []);
 
+  // Sinkronisasi progres pengguna dari database Supabase ketika pengguna aktif / login kembali
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser.token) return;
+    let cancelled = false;
+
+    void fetch(`/api/state?token=${encodeURIComponent(currentUser.token)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.participant) return;
+
+        // Pulihkan video yang sudah selesai ditonton dari Supabase
+        if (
+          Array.isArray(data.participant.completedVideos) &&
+          data.participant.completedVideos.length > 0
+        ) {
+          setCompletedVideosMap((prev) => {
+            const merged = { ...prev };
+            for (const vid of data.participant.completedVideos) {
+              merged[vid] = true;
+            }
+            return merged;
+          });
+        }
+
+        // Pulihkan modul bacaan yang sudah selesai dari Supabase
+        if (
+          Array.isArray(data.participant.completedModules) &&
+          data.participant.completedModules.length > 0
+        ) {
+          setCompletedModules((prev) => {
+            const merged = { ...prev };
+            for (const modId of data.participant.completedModules) {
+              merged[modId] = true;
+            }
+            return merged;
+          });
+        }
+
+        // Pulihkan jawaban kuesioner terakhir jika peserta sudah pernah mengisi di Supabase
+        if (
+          Array.isArray(data.participantQuestionnaires) &&
+          data.participantQuestionnaires.length > 0
+        ) {
+          const latestQ =
+            data.participantQuestionnaires[
+              data.participantQuestionnaires.length - 1
+            ];
+          if (latestQ?.itemAnswers && Object.keys(latestQ.itemAnswers).length > 0) {
+            setAnswers((prev) => ({ ...prev, ...latestQ.itemAnswers }));
+            setQuestionnaireSubmitted(true);
+          }
+          if (data.participant.covariates) {
+            setDemographics((prev) => ({
+              ...prev,
+              measurementPhase:
+                latestQ?.phase === 'POSTTEST'
+                  ? 'Posttest (T1 - Hari ke-14)'
+                  : 'Pretest (T0 - Pengukuran Awal)',
+              age: data.participant.covariates.age || prev.age,
+              gender: data.participant.covariates.gender || prev.gender,
+              grade: data.participant.covariates.grade || prev.grade,
+              priorHivInfo:
+                data.participant.covariates.priorHivInfo || prev.priorHivInfo,
+              sharedDevice:
+                data.participant.covariates.sharedDevice || prev.sharedDevice,
+            }));
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, currentUser.token]);
+
   // Handler Ganti Tema
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
@@ -935,6 +1043,19 @@ export default function SenyapWebApp() {
     // Siapkan loginUsername jika nanti pengguna logout
     setLoginUsername(randomUsername);
     setActiveTab('KUESIONER');
+
+    // Sinkronkan pendaftaran akun baru ke API backend & Supabase
+    void fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'SIGN_UP',
+        customToken: randomUsername,
+        password: trimmedPass,
+        groupAllocation: selectedCluster,
+      }),
+    }).catch(() => {});
+
     showToast(
       `Akun ${randomUsername} berhasil dibuat sebagai ${
         selectedCluster === 'INTERVENTION' ? 'Kelompok Intervensi (X=1)' : 'Kelompok Kontrol (X=0)'
@@ -942,8 +1063,8 @@ export default function SenyapWebApp() {
     );
   };
 
-  // Handler Masuk dengan Username Acak & Password
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  // Handler Masuk dengan Username Acak & Password (Lokal + Verifikasi Supabase)
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
 
@@ -959,7 +1080,7 @@ export default function SenyapWebApp() {
       return;
     }
 
-    // Periksa kecocokan akun
+    // Periksa kecocokan akun di LocalStorage terlebih dahulu
     let matched = false;
     let displayName = trimmedUser;
     let matchedAllocation: 'INTERVENTION' | 'CONTROL' = 'INTERVENTION';
@@ -997,6 +1118,42 @@ export default function SenyapWebApp() {
       }
     } catch {
       // ignore
+    }
+
+    // Jika belum ada di perangkat lokal, cek ke API Backend / Supabase
+    if (!matched) {
+      try {
+        const res = await fetch('/api/state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'LOG_IN',
+            username: trimmedUser,
+            password: trimmedPass,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.participant) {
+            matched = true;
+            displayName = data.participant.token || trimmedUser;
+            matchedAllocation =
+              data.participant.groupAllocation === 'CONTROL'
+                ? 'CONTROL'
+                : 'INTERVENTION';
+            matchedCluster =
+              data.participant.clusterCode ||
+              (matchedAllocation === 'CONTROL'
+                ? 'CLUSTER-CTL-01'
+                : 'CLUSTER-INT-01');
+          }
+        } else if (res.status === 401) {
+          setAuthError('Kata sandi yang Anda masukkan salah.');
+          return;
+        }
+      } catch {
+        // Fallback offline jika server tidak terjangkau
+      }
     }
 
     if (!matched && trimmedPass.length < 4) {
@@ -1406,6 +1563,20 @@ export default function SenyapWebApp() {
                 <p className="auth-brand-desc">
                   Skrining Mandiri & Intervensi Adaptif Berbasis Perlindungan Privasi
                 </p>
+                <div className="auth-trust-chips">
+                  <span className="auth-trust-chip" style={{ background: '#a7f3d0' }}>
+                    <IconShieldLock size={13} />
+                    <span>Tanpa Nama Asli</span>
+                  </span>
+                  <span className="auth-trust-chip" style={{ background: '#fef08a' }}>
+                    <Lock size={12} />
+                    <span>AES-256</span>
+                  </span>
+                  <span className="auth-trust-chip" style={{ background: '#fecdd3' }}>
+                    <IconStealth size={12} />
+                    <span>Samaran 1-Klik</span>
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -1488,29 +1659,29 @@ export default function SenyapWebApp() {
                     </span>
                   </div>
 
-                  {/* Card Display Username Acak */}
+                  {/* Card Display Username Acak (Neo-Tactile Pass Card) */}
                   <div
                     style={{
                       padding: '14px 16px',
                       borderRadius: 'var(--radius-inner)',
-                      background: 'var(--raised)',
-                      border: '1.5px solid var(--accent-track)',
+                      background: 'var(--accent-soft)',
+                      border: '2px solid var(--border)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 10,
-                      boxShadow: '0 2px 6px rgba(0, 0, 0, 0.02)',
+                      boxShadow: '3px 3px 0px var(--shadow-color)',
                     }}
                   >
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>
+                      <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
                         ID Pengguna Anda:
                       </span>
                       <span
                         style={{
-                          fontSize: 18,
+                          fontSize: 19,
                           fontWeight: 800,
-                          color: 'var(--accent)',
+                          color: 'var(--text)',
                           fontFamily: 'var(--font-code)',
                           letterSpacing: '0.02em',
                         }}
@@ -1554,8 +1725,8 @@ export default function SenyapWebApp() {
                   style={{
                     padding: '14px',
                     borderRadius: 'var(--radius-inner)',
-                    background: 'var(--surface)',
-                    border: '1.5px solid var(--border)',
+                    background: 'var(--raised)',
+                    border: '1px solid var(--border)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 10,
@@ -1570,7 +1741,7 @@ export default function SenyapWebApp() {
                   >
                     <label
                       style={{
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: 700,
                         color: 'var(--text)',
                         display: 'flex',
@@ -1578,14 +1749,17 @@ export default function SenyapWebApp() {
                         gap: 6,
                       }}
                     >
-                      <Sparkles size={14} color="var(--accent)" />
-                      <span>Pilihan Klaster Penelitian</span>
+                      <span>Alokasi Klaster Penelitian</span>
                     </label>
                     <span
-                      className="pill teal"
-                      style={{ height: 20, fontSize: 11, padding: '0 6px', fontWeight: 700 }}
+                      style={{
+                        fontSize: 11,
+                        fontFamily: 'var(--font-code)',
+                        color: 'var(--muted)',
+                        fontWeight: 600,
+                      }}
                     >
-                      Protokol Skripsi (N=130)
+                      Kohort N=130
                     </span>
                   </div>
 
@@ -1602,22 +1776,23 @@ export default function SenyapWebApp() {
                       onClick={() => setSelectedCluster('INTERVENTION')}
                       style={{
                         padding: '12px',
-                        borderRadius: 'var(--radius-inner)',
+                        borderRadius: '11px',
                         border:
                           selectedCluster === 'INTERVENTION'
-                            ? '2px solid var(--accent)'
+                            ? '2px solid #0f172a'
                             : '1.5px solid var(--border)',
                         background:
                           selectedCluster === 'INTERVENTION'
-                            ? 'var(--accent-soft)'
-                            : 'var(--raised)',
-                        color:
+                            ? '#fef08a'
+                            : 'var(--surface)',
+                        boxShadow:
                           selectedCluster === 'INTERVENTION'
-                            ? 'var(--accent)'
-                            : 'var(--text)',
+                            ? '3px 3px 0px #0f172a'
+                            : '1.5px 1.5px 0px var(--shadow-color)',
+                        color: selectedCluster === 'INTERVENTION' ? '#0f172a' : 'var(--text)',
                         textAlign: 'left',
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
+                        transition: 'all 0.14s ease',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 5,
@@ -1632,15 +1807,18 @@ export default function SenyapWebApp() {
                         }}
                       >
                         <span style={{ fontWeight: 800, fontSize: 13 }}>
-                          1. Kelompok Intervensi
+                          Kelompok Intervensi
                         </span>
                         <span
-                          className="pill teal"
                           style={{
-                            height: 18,
-                            fontSize: 10.5,
-                            padding: '0 5px',
+                            fontSize: 11,
+                            fontFamily: 'var(--font-code)',
                             fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 6,
+                            background: '#a7f3d0',
+                            color: '#0f172a',
+                            border: '1px solid #0f172a',
                           }}
                         >
                           X = 1
@@ -1648,12 +1826,13 @@ export default function SenyapWebApp() {
                       </div>
                       <span
                         style={{
-                          fontSize: 11,
-                          color: 'var(--muted)',
-                          lineHeight: 1.35,
+                          fontSize: 11.5,
+                          color: selectedCluster === 'INTERVENTION' ? '#334155' : 'var(--muted)',
+                          fontWeight: 600,
+                          lineHeight: 1.4,
                         }}
                       >
-                        Sistem JITAI (DP1–DP3), Chatbot AI, Kit OraQuick® & Rujukan Aktif
+                        Sistem JITAI (DP1–DP3), Konsultasi AI & Kit OraQuick®
                       </span>
                     </button>
 
@@ -1663,22 +1842,23 @@ export default function SenyapWebApp() {
                       onClick={() => setSelectedCluster('CONTROL')}
                       style={{
                         padding: '12px',
-                        borderRadius: 'var(--radius-inner)',
+                        borderRadius: '11px',
                         border:
                           selectedCluster === 'CONTROL'
-                            ? '2px solid #0d9488'
+                            ? '2px solid #0f172a'
                             : '1.5px solid var(--border)',
                         background:
                           selectedCluster === 'CONTROL'
-                            ? 'rgba(13, 148, 136, 0.12)'
-                            : 'var(--raised)',
-                        color:
+                            ? '#fef08a'
+                            : 'var(--surface)',
+                        boxShadow:
                           selectedCluster === 'CONTROL'
-                            ? '#0d9488'
-                            : 'var(--text)',
+                            ? '3px 3px 0px #0f172a'
+                            : '1.5px 1.5px 0px var(--shadow-color)',
+                        color: selectedCluster === 'CONTROL' ? '#0f172a' : 'var(--text)',
                         textAlign: 'left',
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
+                        transition: 'all 0.14s ease',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 5,
@@ -1693,15 +1873,18 @@ export default function SenyapWebApp() {
                         }}
                       >
                         <span style={{ fontWeight: 800, fontSize: 13 }}>
-                          2. Kelompok Kontrol
+                          Kelompok Kontrol
                         </span>
                         <span
-                          className="pill slate"
                           style={{
-                            height: 18,
-                            fontSize: 10.5,
-                            padding: '0 5px',
+                            fontSize: 11,
+                            fontFamily: 'var(--font-code)',
                             fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 6,
+                            background: '#e2e8f0',
+                            color: '#0f172a',
+                            border: '1px solid #0f172a',
                           }}
                         >
                           X = 0
@@ -1709,12 +1892,13 @@ export default function SenyapWebApp() {
                       </div>
                       <span
                         style={{
-                          fontSize: 11,
-                          color: 'var(--muted)',
-                          lineHeight: 1.35,
+                          fontSize: 11.5,
+                          color: selectedCluster === 'CONTROL' ? '#334155' : 'var(--muted)',
+                          fontWeight: 600,
+                          lineHeight: 1.4,
                         }}
                       >
-                        Edukasi Video Digital, Panduan Kit & Direktori PKPR Tempuran
+                        Edukasi Video Digital, Panduan Kit & Direktori PKPR
                       </span>
                     </button>
                   </div>
@@ -1771,10 +1955,10 @@ export default function SenyapWebApp() {
                 <button
                   type="submit"
                   className="btn primary"
-                  style={{ height: 44, fontSize: 15, marginTop: 4 }}
+                  style={{ height: 44, fontSize: 14.5, marginTop: 4 }}
                 >
-                  <ShieldCheck size={17} />
-                  <span>Daftar dengan Username Acak Ini</span>
+                  <IconShieldLock size={17} />
+                  <span>Masuk dengan ID Privat Ini</span>
                 </button>
               </form>
             ) : (
@@ -1875,19 +2059,20 @@ export default function SenyapWebApp() {
               bottom: 24,
               right: 24,
               zIndex: 50,
-              background: 'var(--text)',
-              color: 'var(--surface)',
+              background: '#fef08a',
+              color: '#0f172a',
               padding: '10px 16px',
               borderRadius: 12,
+              border: '2px solid #0f172a',
               fontSize: 13,
-              fontWeight: 600,
+              fontWeight: 800,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.16)',
+              boxShadow: '4px 4px 0px #0f172a',
             }}
           >
-            <Check size={16} color="var(--positive)" />
+            <Check size={16} color="#059669" />
             <span>{toastMessage}</span>
           </div>
         )}
@@ -1926,7 +2111,7 @@ export default function SenyapWebApp() {
         </div>
 
         {/* Menu Navigasi Alur Utama */}
-        <div className="sidebar-group-label">Navigasi Aplikasi</div>
+        <div className="sidebar-group-label">Alur Program</div>
 
         <button
           type="button"
@@ -1938,13 +2123,13 @@ export default function SenyapWebApp() {
           className="nav-item"
         >
           <span className="nav-item-left">
-            <FileText />
+            <IconSurvey active={activeTab === 'KUESIONER'} />
             <span>Kuesioner</span>
           </span>
           {questionnaireSubmitted && (
             <span
               className="pill pos"
-              style={{ height: 20, fontSize: 11, padding: '0 6px' }}
+              style={{ height: 20, fontSize: 10.5, padding: '0 7px' }}
             >
               Selesai
             </span>
@@ -1961,12 +2146,19 @@ export default function SenyapWebApp() {
           className="nav-item"
         >
           <span className="nav-item-left">
-            <Video />
+            <IconVideoPlay active={activeTab === 'VIDEO'} />
             <span>Video Edukasi</span>
           </span>
           <span
-            className={`pill ${watchedVideosCount === educationalVideos.length ? 'pos' : 'teal'}`}
-            style={{ height: 20, fontSize: 10.5, padding: '0 6px' }}
+            style={{
+              fontSize: 11,
+              fontFamily: 'var(--font-code)',
+              color:
+                watchedVideosCount === educationalVideos.length
+                  ? 'var(--positive)'
+                  : 'var(--muted)',
+              fontWeight: 600,
+            }}
           >
             {watchedVideosCount}/{educationalVideos.length}
           </span>
@@ -1982,16 +2174,19 @@ export default function SenyapWebApp() {
           className="nav-item"
         >
           <span className="nav-item-left">
-            <MessageCircle />
-            <span>Chatbot AI</span>
+            <IconConsult active={activeTab === 'CHATBOT'} />
+            <span>Konsultasi AI</span>
           </span>
           {currentUser.groupAllocation === 'CONTROL' && (
             <span
-              className="pill slate"
-              style={{ height: 18, fontSize: 10, padding: '0 5px', fontWeight: 700 }}
+              style={{
+                fontSize: 10.5,
+                color: 'var(--faint)',
+                fontWeight: 600,
+              }}
               title="Fitur percakapan AI dibatasi pada Kelompok Kontrol"
             >
-              Terkunci
+              Kontrol
             </span>
           )}
         </button>
@@ -2006,8 +2201,8 @@ export default function SenyapWebApp() {
           className="nav-item"
         >
           <span className="nav-item-left">
-            <BookOpen />
-            <span>Modul</span>
+            <IconLibrary active={activeTab === 'MODUL'} />
+            <span>Modul Bacaan</span>
           </span>
         </button>
 
@@ -2027,8 +2222,9 @@ export default function SenyapWebApp() {
             style={{
               padding: '10px 12px',
               borderRadius: 'var(--radius-inner)',
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
+              background: 'var(--raised)',
+              border: '2px solid var(--border)',
+              boxShadow: '2px 2px 0px var(--shadow-color)',
               display: 'flex',
               alignItems: 'center',
               gap: 10,
@@ -2036,18 +2232,19 @@ export default function SenyapWebApp() {
           >
             <div
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: '50%',
+                width: 36,
+                height: 36,
+                borderRadius: 10,
                 background:
                   currentUser.groupAllocation === 'CONTROL'
-                    ? 'rgba(13, 148, 136, 0.15)'
-                    : 'var(--accent-soft)',
-                color:
-                  currentUser.groupAllocation === 'CONTROL' ? '#0d9488' : 'var(--accent)',
+                    ? '#e2e8f0'
+                    : '#a7f3d0',
+                color: '#0f172a',
+                border: '1.5px solid #0f172a',
+                boxShadow: '1.5px 1.5px 0px #0f172a',
                 display: 'grid',
                 placeItems: 'center',
-                fontWeight: 700,
+                fontWeight: 800,
                 fontSize: 14,
                 flex: 'none',
               }}
@@ -2162,23 +2359,40 @@ export default function SenyapWebApp() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 12,
+                  fontWeight: 800,
+                  fontFamily: 'var(--font-code)',
+                  color: '#0f172a',
+                  padding: '0 11px',
+                  height: 34,
+                  borderRadius: 10,
+                  background: '#fef08a',
+                  border: '1.5px solid #0f172a',
+                  boxShadow: '2px 2px 0px #0f172a',
+                }}
+                title="Sisa Waktu Sesi Aktif"
+              >
+                <Clock size={13} />
+                <span>{formattedTimer}</span>
+              </span>
+
               {/* Tombol Tema Cepat */}
               <button
                 type="button"
                 onClick={toggleTheme}
                 className="theme-toggle-btn"
-                style={{ height: 34 }}
+                style={{ height: 32 }}
                 title="Ganti Tema Terang/Gelap"
               >
-                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
                 <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
               </button>
-
-              <span className="pill pos" style={{ height: 30 }}>
-                <Lock size={12} />
-                <span>Sesi Rahasia</span>
-              </span>
 
               <button
                 type="button"
@@ -2187,29 +2401,42 @@ export default function SenyapWebApp() {
                 title="Aktifkan Mode Samaran (Tampilan Catatan Biologi)"
                 style={{ height: 32 }}
               >
-                <Eye size={13} />
+                <IconStealth size={14} />
                 <span>Samaran</span>
               </button>
             </div>
           </div>
 
-          {/* Versi Tampilan Mobile (Sesuai Referensi Desain HP) */}
+          {/* Versi Tampilan Mobile (Clean & Uncluttered Human-Crafted Bar) */}
           <div className="framed-topbar-mobile mobile-header-bar">
             <div className="mobile-header-left">
-              <span className="mobile-status-dot" title="Status Online" />
-              <div>
-                <div className="mobile-user-token">
-                  {currentUser.token}
+              <TepatTesLogo size={28} />
+              <div style={{ minWidth: 0 }}>
+                <div
+                  className="mobile-user-token"
+                  style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                >
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {currentUser.token}
+                  </span>
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      background: 'var(--positive)',
+                      flexShrink: 0,
+                    }}
+                  />
                 </div>
                 <div className="mobile-user-sub">
-                  {currentUser.groupAllocation === 'CONTROL' ? 'Kontrol (X=0)' : 'Intervensi (X=1)'} • Hari ke-{simulatedDay === 'H0' ? 0 : simulatedDay === 'H1' ? 1 : simulatedDay === 'H4' ? 4 : simulatedDay === 'H8' ? 8 : 10}
+                  {currentUser.groupAllocation === 'CONTROL' ? 'Kontrol' : 'Intervensi'} · Hari {simulatedDay === 'H0' ? 0 : simulatedDay === 'H1' ? 1 : simulatedDay === 'H4' ? 4 : simulatedDay === 'H8' ? 8 : 10}
                 </div>
               </div>
             </div>
 
             <div className="mobile-header-right">
-              <div className="mobile-timer-pill" title="Sisa Waktu Sesi Aktif">
-                <Clock size={12} />
+              <div className="mobile-timer-pill" title="Waktu Sesi Privat">
                 <span>{formattedTimer}</span>
               </div>
 
@@ -2217,41 +2444,20 @@ export default function SenyapWebApp() {
                 type="button"
                 className="mobile-icon-btn"
                 onClick={toggleTheme}
-                title="Ganti Tema Warna Terang/Gelap"
+                title="Ganti Tema Terang/Gelap"
                 aria-label="Ganti Tema"
               >
-                <Settings size={15} />
-              </button>
-
-              <button
-                type="button"
-                className="mobile-icon-btn mobile-bell-btn"
-                onClick={() => showToast('Tidak ada notifikasi baru.')}
-                title="Notifikasi Sistem"
-                aria-label="Notifikasi"
-              >
-                <Bell size={15} />
-                <span className="bell-badge" />
-              </button>
-
-              <button
-                type="button"
-                className="mobile-icon-btn"
-                onClick={() => showToast('Perlindungan Sesi Terenkripsi AES-256 Aktif')}
-                title="Status Keamanan & Privasi"
-                aria-label="Status Privasi"
-              >
-                <Shield size={15} />
+                {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
               </button>
 
               <button
                 type="button"
                 className="mobile-samaran-btn"
                 onClick={() => setIsStealthMode(true)}
-                title="Aktifkan Mode Samaran (Tampilan Catatan Biologi)"
+                title="Aktifkan Mode Samaran"
                 aria-label="Mode Samaran"
               >
-                <Eye size={13} />
+                <IconStealth size={13} />
                 <span>Samaran</span>
               </button>
             </div>
@@ -2265,12 +2471,12 @@ export default function SenyapWebApp() {
              =============================================================== */}
           {activeTab === 'KUESIONER' && (
             <div>
-              {/* BAR SIMULASI HARI (Sesuai Referensi Mockup HP) */}
+              {/* BAR SIMULASI HARI */}
               <div className="sim-day-bar">
                 <div className="sim-day-label">
-                  <Zap size={13} />
+                  <IconSliders size={13} />
                   <span>
-                    Simulasi Hari {currentUser.groupAllocation === 'CONTROL' ? '(Kontrol: Pre/Post)' : '(JITAI DP1–DP3)'}:
+                    Tahap Hari {currentUser.groupAllocation === 'CONTROL' ? '(Pre/Post)' : '(DP1–DP3)'}:
                   </span>
                 </div>
                 {(currentUser.groupAllocation === 'CONTROL'
@@ -2493,13 +2699,13 @@ export default function SenyapWebApp() {
                         className="btn primary"
                         disabled={checkinSubmitting}
                         onClick={handleSubmitMicroCheckin}
-                        style={{ height: 42, padding: '0 20px' }}
+                        style={{ height: 40, padding: '0 18px' }}
                       >
-                        <Zap size={15} />
+                        <Check size={15} />
                         <span>
                           {checkinSubmitting
                             ? 'Mengevaluasi Aturan JITAI...'
-                            : 'Kirim Micro-Check-In & Evaluasi JITAI'}
+                            : 'Simpan & Evaluasi JITAI'}
                         </span>
                       </button>
                     </div>
@@ -2557,21 +2763,21 @@ export default function SenyapWebApp() {
                   </div>
 
                   <div style={{ display: 'grid', gap: 12 }}>
-                    <div style={{ padding: '14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--border)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--accent)', marginBottom: 4 }}>1. Target (Sasaran)</div>
-                      <div style={{ fontSize: 13, color: 'var(--text)' }}>Melaksanakan skrining mandiri HIVST menggunakan alat OraQuick® Rapid HIV-1/2 Antibody Test secara mandiri.</div>
+                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#fef9c3', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
+                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>1. Target (Sasaran)</div>
+                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Melaksanakan skrining mandiri HIVST menggunakan alat OraQuick® Rapid HIV-1/2 Antibody Test secara mandiri.</div>
                     </div>
-                    <div style={{ padding: '14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--border)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--accent)', marginBottom: 4 }}>2. Action (Tindakan Teknis)</div>
-                      <div style={{ fontSize: 13, color: 'var(--text)' }}>Mengusap gusi atas 1 kali dan gusi bawah 1 kali, memasukkan pad ke tabung reagen, dan membaca garis hasil pada menit ke-20 hingga 40.</div>
+                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#ccfbf1', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
+                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>2. Action (Tindakan Teknis)</div>
+                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Mengusap gusi atas 1 kali dan gusi bawah 1 kali, memasukkan pad ke tabung reagen, dan membaca garis hasil pada menit ke-20 hingga 40.</div>
                     </div>
-                    <div style={{ padding: '14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--border)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--accent)', marginBottom: 4 }}>3. Context (Konteks Ruang & Privasi)</div>
-                      <div style={{ fontSize: 13, color: 'var(--text)' }}>Di ruang pribadi yang tenang dan nyaman, memastikan keamanan gawai serta tersedianya tombol samaran bila diperlukan.</div>
+                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#e0f2fe', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
+                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>3. Context (Konteks Ruang & Privasi)</div>
+                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Di ruang pribadi yang tenang dan nyaman, memastikan keamanan gawai serta tersedianya tombol samaran bila diperlukan.</div>
                     </div>
-                    <div style={{ padding: '14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--border)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--accent)', marginBottom: 4 }}>4. Time (Waktu Pelaksanaan)</div>
-                      <div style={{ fontSize: 13, color: 'var(--text)' }}>Dilakukan saat kondisi santai, tidak makan atau minum 15–30 menit sebelum pemeriksaan, memperhatikan window period 12 minggu.</div>
+                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#dcfce7', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
+                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>4. Time (Waktu Pelaksanaan)</div>
+                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Dilakukan saat kondisi santai, tidak makan atau minum 15–30 menit sebelum pemeriksaan, memperhatikan window period 12 minggu.</div>
                     </div>
                   </div>
                 </div>
@@ -2605,29 +2811,45 @@ export default function SenyapWebApp() {
                     </button>
                   </div>
 
-                  {/* KEMAJUAN PENGISIAN & SLIM PROGRESS BAR */}
-                  <div className="progress-meta-row">
-                    <span>Kemajuan Pengisian: {questionnaireScores.answeredCount} dari {questionnaireScores.totalQuestions} Butir</span>
-                    <span className="pct">{Math.round((questionnaireScores.answeredCount / questionnaireScores.totalQuestions) * 100)}%</span>
-                  </div>
-                  <div className="slim-progress-track">
+                  {/* STICKY PROGRESS HEADER & AUTO-FILL CONTROL */}
+                  <div className="sticky-survey-progress">
                     <div
-                      className="slim-progress-fill"
-                      style={{ width: `${Math.round((questionnaireScores.answeredCount / questionnaireScores.totalQuestions) * 100)}%` }}
-                    />
-                  </div>
-
-                  {/* TOMBOL ISI CEPAT JAWABAN SIMULASI */}
-                  <div className="quick-fill-row">
-                    <button
-                      type="button"
-                      className="quick-fill-btn"
-                      onClick={handleQuickFillAnswers}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        marginBottom: 8,
+                        flexWrap: 'wrap',
+                      }}
                     >
-                      <Zap size={13} />
-                      <Zap size={13} style={{ marginLeft: -8 }} />
-                      <span>Isi Cepat Jawaban Simulasi</span>
-                    </button>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>
+                        Progres Instrumen:{' '}
+                        <span style={{ fontFamily: 'var(--font-code)', color: 'var(--accent)' }}>
+                          {questionnaireScores.answeredCount}/{questionnaireScores.totalQuestions}
+                        </span>{' '}
+                        butir ({Math.round((questionnaireScores.answeredCount / questionnaireScores.totalQuestions) * 100)}%)
+                      </span>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={handleQuickFillAnswers}
+                        style={{ height: 28, padding: '0 10px', fontSize: 11.5 }}
+                      >
+                        <IconSliders size={12} />
+                        <span>Isi Simulasi</span>
+                      </button>
+                    </div>
+                    <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                      <div
+                        className="slim-progress-fill"
+                        style={{
+                          width: `${Math.round(
+                            (questionnaireScores.answeredCount / questionnaireScores.totalQuestions) * 100
+                          )}%`,
+                        }}
+                      />
+                    </div>
                   </div>
 
               {/* Status Selesai / Ringkasan Skor Kuesioner */}
@@ -2724,12 +2946,14 @@ export default function SenyapWebApp() {
                 <div className="panel" style={{ marginBottom: 20 }}>
                   <div className="panel-header">
                     <div>
-                      <h2>Bagian A: Karakteristik Responden</h2>
+                      <div className="eyebrow-label" style={{ marginBottom: 3 }}>
+                        Bagian 01 · Data Demografis
+                      </div>
+                      <h2>Karakteristik Responden</h2>
                       <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                        Data demografis dan kovariat untuk keperluan analisis statistik penelitian.
+                        Kovariat dasar untuk analisis statistik penelitian tanpa identitas pribadi.
                       </p>
                     </div>
-                    <span className="pill teal">6 Kovariat Penelitian</span>
                   </div>
                   <div className="sheet-grid">
                     {/* Alokasi Klaster Penelitian */}
@@ -2959,15 +3183,13 @@ export default function SenyapWebApp() {
                 <div className="panel" style={{ marginBottom: 24 }}>
                   <div className="panel-header" style={{ flexWrap: 'wrap', gap: 12 }}>
                     <div>
-                      <h2>Bagian B: Butir Instrumen Penelitian</h2>
+                      <div className="eyebrow-label" style={{ marginBottom: 3 }}>
+                        Bagian 02 · Instrumen Utama (30 Butir)
+                      </div>
+                      <h2>Pernyataan Penelitian</h2>
                       <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                        Pilihlah skala 1 hingga 5 yang paling mewakili kondisi atau keyakinan Anda secara jujur.
+                        Pilihlah skala 1 hingga 5 yang paling mewakili keyakinan Anda secara jujur.
                       </p>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span className="pill cobalt">
-                        30 Butir Pertanyaan Resmi
-                      </span>
                     </div>
                   </div>
 
@@ -3432,24 +3654,17 @@ export default function SenyapWebApp() {
                                 style={{
                                   width: 34,
                                   height: 34,
-                                  borderRadius: '50%',
+                                  borderRadius: 10,
                                   background: isPlaying
-                                    ? 'var(--accent)'
+                                    ? '#f59e0b'
                                     : isWatched
-                                    ? 'var(--pill-positive-bg)'
+                                    ? '#86efac'
                                     : 'var(--raised)',
-                                  color: isPlaying
-                                    ? '#ffffff'
-                                    : isWatched
-                                    ? 'var(--positive)'
-                                    : 'var(--muted)',
-                                  border: `1px solid ${
-                                    isPlaying
-                                      ? 'var(--accent)'
-                                      : isWatched
-                                      ? 'var(--pill-positive-border)'
-                                      : 'var(--border)'
-                                  }`,
+                                  color: isPlaying || isWatched
+                                    ? '#0f172a'
+                                    : 'var(--text)',
+                                  border: '1.5px solid #0f172a',
+                                  boxShadow: '1.5px 1.5px 0px #0f172a',
                                   display: 'grid',
                                   placeItems: 'center',
                                   fontWeight: 800,
@@ -3564,8 +3779,8 @@ export default function SenyapWebApp() {
                   className="btn primary"
                   style={{ height: 42, padding: '0 20px' }}
                 >
-                  <MessageCircle size={16} />
-                  <span>Buka Chatbot Tanya Jawab</span>
+                  <IconConsult size={16} active />
+                  <span>Buka Ruang Konsultasi</span>
                 </button>
               </div>
             </div>
@@ -3679,7 +3894,7 @@ export default function SenyapWebApp() {
                       className="btn primary"
                       onClick={() => setActiveTab('VIDEO')}
                     >
-                      <Video size={15} />
+                      <IconVideoPlay size={15} active />
                       <span>Buka Modul Video Edukasi</span>
                     </button>
                     <button
@@ -3687,7 +3902,7 @@ export default function SenyapWebApp() {
                       className="btn"
                       onClick={() => setActiveTab('KUESIONER')}
                     >
-                      <FileText size={15} />
+                      <IconSurvey size={15} />
                       <span>Isi Kuesioner Pre/Posttest</span>
                     </button>
                   </div>
@@ -3732,38 +3947,40 @@ export default function SenyapWebApp() {
                 <div
                   style={{
                     padding: '14px 20px',
-                    borderBottom: '1px solid var(--border)',
+                    borderBottom: '2px solid var(--border)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    background: 'var(--raised)',
+                    background: 'var(--surface)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                     <div
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: '50%',
-                        background: 'var(--accent)',
-                        color: '#fff',
+                        width: 36,
+                        height: 36,
+                        borderRadius: 11,
+                        background: '#a7f3d0',
+                        color: '#0f172a',
+                        border: '2px solid #0f172a',
+                        boxShadow: '2px 2px 0px #0f172a',
                         display: 'grid',
                         placeItems: 'center',
                       }}
                     >
-                      <Sparkles size={16} />
+                      <IconCounselorAvatar size={19} />
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>
-                        Tanya TepatTes AI
+                      <div style={{ fontWeight: 700, fontSize: 14, fontFamily: 'var(--font-display)' }}>
+                        Pendamping TepatTes
                       </div>
                       <div
                         style={{
                           fontSize: 11.5,
-                          color: 'var(--positive)',
+                          color: 'var(--muted)',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 4,
+                          gap: 5,
                         }}
                       >
                         <span
@@ -3774,7 +3991,7 @@ export default function SenyapWebApp() {
                             background: 'var(--positive)',
                           }}
                         />
-                        Online & Anonim
+                        Ruang Konsultasi Terenkripsi
                       </div>
                     </div>
                   </div>
@@ -3823,7 +4040,9 @@ export default function SenyapWebApp() {
                       >
                         {msg.text ? (
                           <>
-                            {msg.text}
+                            {msg.sender === 'assistant'
+                              ? renderFormattedChatText(msg.text)
+                              : msg.text}
                             {msg.isStreaming && (
                               <span className="streaming-cursor" />
                             )}
@@ -3865,6 +4084,40 @@ export default function SenyapWebApp() {
                       </span>
                     </div>
                   ))}
+
+                  {/* Starter Prompt Chips (Muncul saat percakapan baru dimulai) */}
+                  {messages.length <= 1 && !chatLoading && (
+                    <div style={{ marginTop: 4 }}>
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: 'var(--faint)',
+                          marginBottom: 8,
+                          paddingLeft: 2,
+                        }}
+                      >
+                        Pertanyaan yang sering diajukan remaja:
+                      </div>
+                      <div className="chat-starter-strip">
+                        {[
+                          'Apa perbedaan HIV dan AIDS?',
+                          'Kenapa OraQuick mengusap gusi?',
+                          'Apa arti masa jendela 12 minggu?',
+                          'Apakah obrolan saya di sini rahasia?',
+                        ].map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            className="chat-starter-chip"
+                            onClick={() => handleSendMessage(q)}
+                          >
+                            <span>{q}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {chatLoading && !messages.some((m) => m.isStreaming) && (
                     <div
@@ -3954,7 +4207,7 @@ export default function SenyapWebApp() {
                     onClick={() => setActiveTab('KUESIONER')}
                     className="btn"
                   >
-                    <FileText size={15} />
+                    <IconSurvey size={15} />
                     <span>Lihat Kembali Kuesioner</span>
                   </button>
                 </div>
@@ -4163,15 +4416,16 @@ export default function SenyapWebApp() {
                         style={{
                           padding: '16px 18px',
                           borderRadius: 'var(--radius-inner)',
-                          background: 'var(--accent-soft)',
-                          border: '1px solid var(--accent-track)',
+                          background: '#fef9c3',
+                          border: '2px solid #0f172a',
+                          boxShadow: '3px 3px 0px #0f172a',
                         }}
                       >
                         <div
                           style={{
                             fontSize: 13.5,
-                            fontWeight: 700,
-                            color: 'var(--accent-ink)',
+                            fontWeight: 800,
+                            color: '#0f172a',
                             marginBottom: 8,
                           }}
                         >
@@ -4181,8 +4435,9 @@ export default function SenyapWebApp() {
                           style={{
                             margin: 0,
                             paddingLeft: 18,
-                            color: 'var(--accent-ink)',
+                            color: '#1e293b',
                             fontSize: 13.5,
+                            fontWeight: 600,
                             lineHeight: 1.6,
                           }}
                         >
@@ -4207,12 +4462,24 @@ export default function SenyapWebApp() {
                       <button
                         type="button"
                         onClick={() => {
+                          const nextState = !completedModules[selectedModule.id];
                           setCompletedModules((prev) => ({
                             ...prev,
-                            [selectedModule.id]: !prev[selectedModule.id],
+                            [selectedModule.id]: nextState,
                           }));
+                          void fetch('/api/state', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              action: 'COMPLETE_MODULE',
+                              token: currentUser.token,
+                              groupAllocation: currentUser.groupAllocation,
+                              moduleId: selectedModule.id,
+                              completed: nextState,
+                            }),
+                          }).catch(() => {});
                           showToast(
-                            completedModules[selectedModule.id]
+                            !nextState
                               ? 'Status modul diubah menjadi belum selesai.'
                               : 'Selamat! Anda telah menyelesaikan modul ini.'
                           );
@@ -4245,7 +4512,7 @@ export default function SenyapWebApp() {
         </main>
       </div>
 
-      {/* BOTTOM NAVIGATION BAR FOR MOBILE (HP & TAB) */}
+      {/* FLOATING GLASS DOCK NAVIGATION BAR FOR MOBILE (HP & TAB) */}
       <nav className="mobile-bottom-nav" aria-label="Navigasi Bawah">
         <button
           type="button"
@@ -4255,7 +4522,7 @@ export default function SenyapWebApp() {
           onClick={() => setActiveTab('KUESIONER')}
         >
           <div className="nav-icon-capsule">
-            <FileText size={19} />
+            <IconSurvey size={19} active={activeTab === 'KUESIONER'} />
           </div>
           <span>Kuesioner</span>
         </button>
@@ -4267,9 +4534,9 @@ export default function SenyapWebApp() {
           onClick={() => setActiveTab('VIDEO')}
         >
           <div className="nav-icon-capsule">
-            <Video size={19} />
+            <IconVideoPlay size={19} active={activeTab === 'VIDEO'} />
           </div>
-          <span>Video Edukasi</span>
+          <span>Video</span>
         </button>
         <button
           type="button"
@@ -4279,9 +4546,9 @@ export default function SenyapWebApp() {
           onClick={() => setActiveTab('CHATBOT')}
         >
           <div className="nav-icon-capsule">
-            <MessageCircle size={19} />
+            <IconConsult size={19} active={activeTab === 'CHATBOT'} />
           </div>
-          <span>Chatbot AI</span>
+          <span>Konsultasi</span>
         </button>
         <button
           type="button"
@@ -4291,7 +4558,7 @@ export default function SenyapWebApp() {
           onClick={() => setActiveTab('MODUL')}
         >
           <div className="nav-icon-capsule">
-            <BookOpen size={19} />
+            <IconLibrary size={19} active={activeTab === 'MODUL'} />
           </div>
           <span>Modul</span>
         </button>
@@ -4354,19 +4621,20 @@ export default function SenyapWebApp() {
             bottom: 24,
             right: 24,
             zIndex: 70,
-            background: 'var(--text)',
-            color: 'var(--surface)',
+            background: '#fef08a',
+            color: '#0f172a',
             padding: '10px 16px',
             borderRadius: 12,
+            border: '2px solid #0f172a',
             fontSize: 13,
-            fontWeight: 600,
+            fontWeight: 800,
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)',
+            boxShadow: '4px 4px 0px #0f172a',
           }}
         >
-          <Check size={16} color="var(--positive)" />
+          <Check size={16} color="#059669" />
           <span>{toastMessage}</span>
         </div>
       )}

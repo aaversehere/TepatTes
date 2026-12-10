@@ -5,8 +5,11 @@ import { scrubPII } from '@/lib/pii-scrubber';
 import {
   appendAuditLog,
   getDecryptedChatForParticipant,
+  hydrateParticipantFromSupabase,
   loadStore,
   saveStore,
+  syncChatMessageToSupabase,
+  syncParticipantToSupabase,
 } from '@/lib/store';
 
 export async function POST(req: NextRequest) {
@@ -25,9 +28,7 @@ export async function POST(req: NextRequest) {
   }
 
   const state = loadStore();
-  let participant = state.participants.find(
-    (p) => p.token.toUpperCase() === token || p.username.toUpperCase() === token
-  );
+  let participant = await hydrateParticipantFromSupabase(state, token);
 
   // Auto-provision peserta baru jika menggunakan username acak mandiri (misal Bintang-6789)
   // agar riwayat obrolan terisolasi per pengguna dan tidak tercampur ke ID-REMAJA-001
@@ -55,6 +56,7 @@ export async function POST(req: NextRequest) {
       createdAt: now,
     };
     state.participants.push(participant);
+    await syncParticipantToSupabase(participant);
   }
 
   const existingMessages = getDecryptedChatForParticipant(
@@ -79,10 +81,10 @@ export async function POST(req: NextRequest) {
 
     const now = new Date().toISOString();
 
-    state.chatMessages.push({
+    const userChatEntry = {
       id: `msg-u-${Date.now()}`,
       participantToken: participant.token,
-      senderRole: 'USER',
+      senderRole: 'USER' as const,
       encryptedContent: encryptAES256(turn.scrubbedUserMessage),
       piiRedactedCount: turn.piiRedactedCount,
       safetyFlagTriggered: turn.safetyTriggered,
@@ -93,12 +95,15 @@ export async function POST(req: NextRequest) {
       promptHash: turn.promptHash,
       screenCleared: false,
       createdAt: now,
-    });
+    };
+    state.chatMessages.push(userChatEntry);
 
-    state.chatMessages.push({
+    const aiChatEntry = {
       id: `msg-a-${Date.now() + 1}`,
       participantToken: participant.token,
-      senderRole: turn.safetyTriggered ? 'SYSTEM_BYPASS' : 'ASSISTANT',
+      senderRole: (turn.safetyTriggered ? 'SYSTEM_BYPASS' : 'ASSISTANT') as
+        | 'SYSTEM_BYPASS'
+        | 'ASSISTANT',
       encryptedContent: encryptAES256(turn.reply),
       piiRedactedCount: 0,
       safetyFlagTriggered: turn.safetyTriggered,
@@ -109,7 +114,11 @@ export async function POST(req: NextRequest) {
       promptHash: turn.promptHash,
       screenCleared: false,
       createdAt: new Date(Date.now() + 10).toISOString(),
-    });
+    };
+    state.chatMessages.push(aiChatEntry);
+
+    await syncChatMessageToSupabase(userChatEntry);
+    await syncChatMessageToSupabase(aiChatEntry);
 
     appendAuditLog(state, {
       actorRole: 'SYSTEM',
@@ -223,10 +232,12 @@ export async function POST(req: NextRequest) {
             }
 
             // Simpan balasan asisten (dienkripsi AES-256)
-            state.chatMessages.push({
+            const aiStreamEntry = {
               id: `msg-a-${Date.now() + 1}`,
               participantToken: participant.token,
-              senderRole: turn.safetyTriggered ? 'SYSTEM_BYPASS' : 'ASSISTANT',
+              senderRole: (turn.safetyTriggered ? 'SYSTEM_BYPASS' : 'ASSISTANT') as
+                | 'SYSTEM_BYPASS'
+                | 'ASSISTANT',
               encryptedContent: encryptAES256(turn.reply),
               piiRedactedCount: 0,
               safetyFlagTriggered: turn.safetyTriggered,
@@ -237,7 +248,23 @@ export async function POST(req: NextRequest) {
               promptHash: turn.promptHash,
               screenCleared: false,
               createdAt: new Date(Date.now() + 10).toISOString(),
-            });
+            };
+            state.chatMessages.push(aiStreamEntry);
+
+            const syncedUserMsg =
+              lastUserMsg ||
+              state.chatMessages
+                .slice()
+                .reverse()
+                .find(
+                  (m) =>
+                    m.participantToken === participant.token &&
+                    m.senderRole === 'USER'
+                );
+            if (syncedUserMsg) {
+              await syncChatMessageToSupabase(syncedUserMsg);
+            }
+            await syncChatMessageToSupabase(aiStreamEntry);
 
             appendAuditLog(state, {
               actorRole: 'SYSTEM',

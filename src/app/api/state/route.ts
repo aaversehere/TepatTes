@@ -3,9 +3,16 @@ import { hashToken } from '@/lib/crypto';
 import {
   appendAuditLog,
   getDecryptedChatForParticipant,
+  getSupabaseClient,
+  hydrateParticipantFromSupabase,
   loadStore,
+  markSupabaseChatHistoryCleared,
   recordCheckinAndTriggerJitai,
   saveStore,
+  syncKitStatusToSupabase,
+  syncLinkageToSupabase,
+  syncParticipantToSupabase,
+  syncQuestionnaireToSupabase,
 } from '@/lib/store';
 import { DecisionPointId } from '@/lib/jitai-engine';
 
@@ -15,8 +22,11 @@ export async function GET(req: NextRequest) {
     'ID-REMAJA-001';
   const state = loadStore();
 
+  const hydrated = await hydrateParticipantFromSupabase(state, token);
   const participant =
-    state.participants.find((p) => p.token === token) || state.participants[0];
+    hydrated ||
+    state.participants.find((p) => p.token.toUpperCase() === token) ||
+    state.participants[0];
 
   const participantQuestionnaires = state.questionnaires.filter(
     (q) => q.participantToken === participant.token
@@ -95,9 +105,10 @@ export async function POST(req: NextRequest) {
   const cleanToken = String(token).trim().toUpperCase();
   const state = loadStore();
 
-  // 0A. SIGN UP (Otomatis Membuatkan Kode Token Tanpa Mengetik Username + Buat Password)
+  // 0A. SIGN UP (Mendukung Username Acak Pilihan Pengguna maupun Auto-Token + Simpan ke Supabase)
   if (action === 'SIGN_UP') {
     const rawPassword = String(body.password || '').trim();
+    const customToken = String(body.customToken || '').trim();
     const groupChoice =
       body.groupAllocation === 'CONTROL' ? 'CONTROL' : 'INTERVENTION';
 
@@ -110,24 +121,24 @@ export async function POST(req: NextRequest) {
 
     const nextIndex = state.participants.length + 1;
     const padded = String(nextIndex).padStart(3, '0');
-    const generatedToken = `ID-REMAJA-${padded}`;
+    const generatedToken = customToken || `ID-REMAJA-${padded}`;
     const now = new Date().toISOString();
 
     const newParticipant = {
-      id: `p-${padded}`,
+      id: `p-${Date.now()}`,
       username: generatedToken.toLowerCase(),
       passwordHash: hashToken(rawPassword),
       token: generatedToken,
       tokenHash: hashToken(generatedToken),
       clusterCode:
         groupChoice === 'INTERVENTION'
-          ? 'CLUSTER-INT-NEW'
-          : 'CLUSTER-CTL-NEW',
+          ? 'CLUSTER-INT-01'
+          : 'CLUSTER-CTL-01',
       groupAllocation: groupChoice as 'INTERVENTION' | 'CONTROL',
-      consentGiven: false,
-      consentAgeCategory: null,
-      parentalConsentWaiver: false,
-      consentTimestamp: null,
+      consentGiven: true,
+      consentAgeCategory: 'ASSENT_15_17' as const,
+      parentalConsentWaiver: true,
+      consentTimestamp: now,
       withdrawnAt: null,
       eligible: true,
       currentDay: 0,
@@ -138,17 +149,29 @@ export async function POST(req: NextRequest) {
       createdAt: now,
     };
 
-    state.participants.push(newParticipant);
-    state.kitStatuses.push({
+    const existingIdx = state.participants.findIndex(
+      (p) => p.token.toLowerCase() === generatedToken.toLowerCase()
+    );
+    if (existingIdx >= 0) {
+      state.participants[existingIdx] = newParticipant;
+    } else {
+      state.participants.push(newParticipant);
+    }
+
+    const newKit = {
       participantToken: generatedToken,
       kitCode: `OQ-ANON-${padded}`,
       receivedConfirmed: false,
       receivedAt: null,
       storageChecked: false,
       simulationCompleted: false,
-      selfReportedLineReading: 'UNREAD',
+      selfReportedLineReading: 'UNREAD' as const,
       updatedAt: now,
-    });
+    };
+    state.kitStatuses.push(newKit);
+
+    await syncParticipantToSupabase(newParticipant);
+    await syncKitStatusToSupabase(newKit);
 
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
@@ -216,12 +239,48 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Cek login Peserta berdasarkan Username Samaran ATAU Kode Token
-    const matchedParticipant = state.participants.find(
+    // Cek login Peserta berdasarkan Username Samaran ATAU Kode Token (Lokal atau Supabase)
+    let matchedParticipant = state.participants.find(
       (p) =>
         p.username.toLowerCase() === identifier ||
         p.token.toLowerCase() === identifier
     );
+
+    if (!matchedParticipant) {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data: sbUser } = await supabase
+          .from('participants')
+          .select('*')
+          .or(`username.eq.${identifier},token.ilike.${identifier}`)
+          .maybeSingle();
+
+        if (sbUser) {
+          matchedParticipant = {
+            id: sbUser.id,
+            username: sbUser.username,
+            passwordHash: sbUser.password_hash || '',
+            token: sbUser.token,
+            tokenHash: sbUser.token_hash,
+            clusterCode: sbUser.cluster_code,
+            groupAllocation: sbUser.group_allocation,
+            consentGiven: sbUser.consent_given,
+            consentAgeCategory: sbUser.consent_age_category,
+            parentalConsentWaiver: sbUser.parental_consent_waiver,
+            consentTimestamp: sbUser.consent_timestamp,
+            withdrawnAt: sbUser.withdrawn_at,
+            eligible: sbUser.eligible,
+            currentDay: sbUser.current_day ?? 0,
+            waitlistCrossoverUnlocked: sbUser.waitlist_crossover_unlocked ?? false,
+            covariates: sbUser.covariates || null,
+            activeCategory: sbUser.active_category || '1A',
+            completedVideos: sbUser.completed_videos || [],
+            createdAt: sbUser.created_at,
+          };
+          state.participants.push(matchedParticipant);
+        }
+      }
+    }
 
     if (!matchedParticipant) {
       return NextResponse.json(
@@ -259,11 +318,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  let participant = state.participants.find(
-    (p) =>
-      p.token.toUpperCase() === cleanToken ||
-      p.username.toUpperCase() === cleanToken
-  );
+  let participant = await hydrateParticipantFromSupabase(state, cleanToken);
 
   // Auto-provision jika peserta menggunakan username acak mandiri (misal Bintang-6789)
   if (
@@ -298,6 +353,7 @@ export async function POST(req: NextRequest) {
       createdAt: now,
     };
     state.participants.push(participant);
+    await syncParticipantToSupabase(participant);
   }
 
   // 1. Explicit Digital Consent (Assent 15-17 vs Adult 18-19)
@@ -353,6 +409,7 @@ export async function POST(req: NextRequest) {
         cleared += 1;
       }
     }
+    await markSupabaseChatHistoryCleared(participant.token);
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
       actorId: participant.token,
@@ -419,6 +476,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await syncParticipantToSupabase(participant);
+    await syncQuestionnaireToSupabase(submission, participant.covariates);
+
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
       actorId: participant.token,
@@ -443,7 +503,7 @@ export async function POST(req: NextRequest) {
   if (action === 'SUBMIT_CHECKIN' && participant) {
     const dp: DecisionPointId = body.decisionPoint || 'DP1';
     const dayIndex = dp === 'DP1' ? 1 : dp === 'DP2' ? 4 : 8;
-    const result = recordCheckinAndTriggerJitai(
+    const result = await recordCheckinAndTriggerJitai(
       state,
       participant.token,
       {
@@ -511,6 +571,8 @@ export async function POST(req: NextRequest) {
       kit.selfReportedLineReading = body.selfReportedLineReading;
     }
     kit.updatedAt = new Date().toISOString();
+    await syncParticipantToSupabase(participant);
+    await syncKitStatusToSupabase(kit);
 
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
@@ -529,12 +591,41 @@ export async function POST(req: NextRequest) {
     if (videoId && !participant.completedVideos.includes(videoId)) {
       participant.completedVideos.push(videoId);
     }
+    await syncParticipantToSupabase(participant);
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
       actorId: participant.token,
       actionType: 'VIDEO_MODULE_COMPLETED',
       targetEntity: 'participants',
       metadata: { videoId },
+    });
+    saveStore(state);
+    return NextResponse.json({ ok: true, participant });
+  }
+
+  // 7B. Tandai Modul Bacaan Selesai Dibaca
+  if (action === 'COMPLETE_MODULE' && participant) {
+    const moduleId = String(body.moduleId || '');
+    const completed = body.completed !== false;
+    const currentMods = Array.isArray(participant.completedModules)
+      ? participant.completedModules
+      : [];
+    if (moduleId) {
+      if (completed && !currentMods.includes(moduleId)) {
+        currentMods.push(moduleId);
+      } else if (!completed) {
+        const idx = currentMods.indexOf(moduleId);
+        if (idx >= 0) currentMods.splice(idx, 1);
+      }
+      participant.completedModules = currentMods;
+    }
+    await syncParticipantToSupabase(participant);
+    appendAuditLog(state, {
+      actorRole: 'PARTICIPANT',
+      actorId: participant.token,
+      actionType: 'READING_MODULE_UPDATED',
+      targetEntity: 'participants',
+      metadata: { moduleId, completed },
     });
     saveStore(state);
     return NextResponse.json({ ok: true, participant });
@@ -574,6 +665,7 @@ export async function POST(req: NextRequest) {
     };
 
     state.linkageRequests.unshift(reqRecord);
+    await syncLinkageToSupabase(reqRecord);
 
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',

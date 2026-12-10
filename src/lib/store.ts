@@ -36,6 +36,7 @@ export interface ParticipantRecord {
   } | null;
   activeCategory: RuleCategoryCode;
   completedVideos: string[];
+  completedModules?: string[];
   createdAt: string;
 }
 
@@ -146,14 +147,380 @@ export interface AppDatabaseState {
 const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'senyap-store.json');
 
 export function getSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (url && key && url.startsWith('http')) {
-    return createClient(url, key);
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  )?.trim();
+  if (
+    url &&
+    key &&
+    url.startsWith('http') &&
+    !url.includes('your-project-id') &&
+    !key.includes('your-supabase')
+  ) {
+    return createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
   }
   return null;
+}
+
+/**
+ * Helper Sinkronisasi Real-Time ke Tabel Supabase PostgreSQL
+ */
+export async function syncParticipantToSupabase(participant: ParticipantRecord): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('participants').upsert(
+      {
+        token: participant.token,
+        id: participant.id,
+        username: participant.username.toLowerCase(),
+        password_hash: participant.passwordHash || '',
+        token_hash: participant.tokenHash,
+        cluster_code: participant.clusterCode,
+        group_allocation: participant.groupAllocation,
+        consent_given: participant.consentGiven,
+        consent_age_category: participant.consentAgeCategory,
+        parental_consent_waiver: participant.parentalConsentWaiver,
+        consent_timestamp: participant.consentTimestamp,
+        withdrawn_at: participant.withdrawnAt,
+        eligible: participant.eligible,
+        current_day: participant.currentDay,
+        waitlist_crossover_unlocked: participant.waitlistCrossoverUnlocked,
+        covariates: participant.covariates || {},
+        active_category: participant.activeCategory,
+        completed_videos: participant.completedVideos || [],
+        completed_modules: participant.completedModules || [],
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'token' }
+    );
+  } catch {
+    // Fallback silent jika jaringan terputus sementara
+  }
+}
+
+export async function hydrateParticipantFromSupabase(
+  state: AppDatabaseState,
+  identifierOrToken: string
+): Promise<ParticipantRecord | undefined> {
+  const clean = identifierOrToken.trim();
+  if (!clean) return undefined;
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return state.participants.find(
+      (p) =>
+        p.token.toLowerCase() === clean.toLowerCase() ||
+        p.username.toLowerCase() === clean.toLowerCase()
+    );
+  }
+
+  try {
+    const { data: sbUser } = await supabase
+      .from('participants')
+      .select('*')
+      .or(`token.ilike.${clean},username.eq.${clean.toLowerCase()}`)
+      .maybeSingle();
+
+    if (sbUser) {
+      const mapped: ParticipantRecord = {
+        id: sbUser.id,
+        username: sbUser.username,
+        passwordHash: sbUser.password_hash || '',
+        token: sbUser.token,
+        tokenHash: sbUser.token_hash,
+        clusterCode: sbUser.cluster_code,
+        groupAllocation:
+          sbUser.group_allocation === 'CONTROL' ? 'CONTROL' : 'INTERVENTION',
+        consentGiven: Boolean(sbUser.consent_given),
+        consentAgeCategory: sbUser.consent_age_category || 'ASSENT_15_17',
+        parentalConsentWaiver: Boolean(sbUser.parental_consent_waiver),
+        consentTimestamp: sbUser.consent_timestamp || null,
+        withdrawnAt: sbUser.withdrawn_at || null,
+        eligible: sbUser.eligible !== false,
+        currentDay: Number(sbUser.current_day ?? 0),
+        waitlistCrossoverUnlocked: Boolean(sbUser.waitlist_crossover_unlocked),
+        covariates: sbUser.covariates || null,
+        activeCategory: (sbUser.active_category as RuleCategoryCode) || '1A',
+        completedVideos: Array.isArray(sbUser.completed_videos)
+          ? sbUser.completed_videos
+          : [],
+        completedModules: Array.isArray(sbUser.completed_modules)
+          ? sbUser.completed_modules
+          : [],
+        createdAt: sbUser.created_at || new Date().toISOString(),
+      };
+
+      const existingIdx = state.participants.findIndex(
+        (p) => p.token.toLowerCase() === mapped.token.toLowerCase()
+      );
+      if (existingIdx >= 0) {
+        state.participants[existingIdx] = mapped;
+      } else {
+        state.participants.push(mapped);
+      }
+
+      // Hydrate questionnaires, checkins, and active chat messages for this participant
+      const [qRes, cRes, mRes] = await Promise.all([
+        supabase
+          .from('questionnaire_submissions')
+          .select('*')
+          .eq('participant_token', mapped.token),
+        supabase
+          .from('checkins')
+          .select('*')
+          .eq('participant_token', mapped.token),
+        supabase
+          .from('chat_messages')
+          .select('*')
+          .eq('participant_token', mapped.token)
+          .order('created_at', { ascending: true }),
+      ]);
+
+      if (Array.isArray(qRes.data) && qRes.data.length > 0) {
+        state.questionnaires = state.questionnaires.filter(
+          (q) => q.participantToken !== mapped.token
+        );
+        for (const row of qRes.data) {
+          state.questionnaires.push({
+            id: row.id,
+            participantToken: row.participant_token,
+            phase: row.phase === 'POSTTEST' ? 'POSTTEST' : 'PRETEST',
+            isDraft: Boolean(row.is_draft),
+            ptTotal: Number(row.pt_total),
+            seTotal: Number(row.se_total),
+            intTotal: Number(row.int_total),
+            hsTotal: Number(row.hs_total),
+            itemAnswers: row.item_answers || {},
+            randomizedOrder: Array.isArray(row.randomized_order)
+              ? row.randomized_order
+              : [],
+            submittedAt: row.submitted_at,
+          });
+        }
+      }
+
+      if (Array.isArray(cRes.data) && cRes.data.length > 0) {
+        state.checkins = state.checkins.filter(
+          (c) => c.participantToken !== mapped.token
+        );
+        for (const row of cRes.data) {
+          state.checkins.push({
+            id: row.id,
+            participantToken: row.participant_token,
+            decisionPoint: row.decision_point as DecisionPointId,
+            dayIndex: Number(row.day_index ?? 1),
+            prScore: Number(row.pr_score),
+            pcScore: Number(row.pc_score),
+            stScore: Number(row.st_score),
+            seScore: Number(row.se_score),
+            deltaSe: row.delta_se !== null ? Number(row.delta_se) : null,
+            preTestAnxiety:
+              row.pre_test_anxiety !== null ? Number(row.pre_test_anxiety) : null,
+            windowPeriodUnderstanding:
+              row.window_period_understanding !== null
+                ? Number(row.window_period_understanding)
+                : null,
+            readinessScore:
+              row.readiness_score !== null ? Number(row.readiness_score) : null,
+            doubtReadingResult: Boolean(row.doubt_reading_result),
+            crisisOrReactiveFlag: Boolean(row.crisis_or_reactive_flag),
+            ruleMatched: row.rule_matched as RuleCategoryCode,
+            interventionCategory: row.intervention_category,
+            llmBypassed: Boolean(row.llm_bypassed),
+            createdAt: row.created_at,
+          });
+        }
+      }
+
+      if (Array.isArray(mRes.data) && mRes.data.length > 0) {
+        state.chatMessages = state.chatMessages.filter(
+          (m) => m.participantToken !== mapped.token
+        );
+        for (const row of mRes.data) {
+          state.chatMessages.push({
+            id: row.id,
+            participantToken: row.participant_token,
+            senderRole: row.sender_role,
+            encryptedContent: row.encrypted_content,
+            piiRedactedCount: Number(row.pii_redacted_count ?? 0),
+            safetyFlagTriggered: Boolean(row.safety_flag_triggered),
+            safetyClassification: row.safety_classification || 'SAFE',
+            safetyBypassMs: Number(row.safety_bypass_ms ?? 0),
+            modelName: row.model_name || 'TEPATTES-AI',
+            systemPromptVersion:
+              row.system_prompt_version || 'v1.1.0-TEPATTES-CONVERSATIONAL-AI',
+            promptHash: row.prompt_hash || '',
+            screenCleared: Boolean(row.screen_cleared),
+            createdAt: row.created_at,
+          });
+        }
+      }
+
+      return mapped;
+    }
+  } catch {
+    // Fallback to local memory
+  }
+
+  return state.participants.find(
+    (p) =>
+      p.token.toLowerCase() === clean.toLowerCase() ||
+      p.username.toLowerCase() === clean.toLowerCase()
+  );
+}
+
+export async function syncQuestionnaireToSupabase(
+  submission: QuestionnaireSubmission,
+  covariates?: ParticipantRecord['covariates']
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('questionnaire_submissions').upsert(
+      {
+        id: submission.id,
+        participant_token: submission.participantToken,
+        phase: submission.phase,
+        is_draft: submission.isDraft,
+        pt_total: submission.ptTotal,
+        se_total: submission.seTotal,
+        int_total: submission.intTotal,
+        hs_total: submission.hsTotal,
+        item_answers: submission.itemAnswers,
+        covariates: covariates || {},
+        randomized_order: submission.randomizedOrder,
+        submitted_at: submission.submittedAt,
+      },
+      { onConflict: 'participant_token,phase' }
+    );
+  } catch {
+    // Fallback silent
+  }
+}
+
+export async function syncCheckinToSupabase(checkin: CheckinSubmission): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('checkins').upsert(
+      {
+        id: checkin.id,
+        participant_token: checkin.participantToken,
+        decision_point: checkin.decisionPoint,
+        day_index: checkin.dayIndex,
+        pr_score: checkin.prScore,
+        pc_score: checkin.pcScore,
+        st_score: checkin.stScore,
+        se_score: checkin.seScore,
+        delta_se: checkin.deltaSe,
+        pre_test_anxiety: checkin.preTestAnxiety,
+        window_period_understanding: checkin.windowPeriodUnderstanding,
+        readiness_score: checkin.readinessScore,
+        doubt_reading_result: checkin.doubtReadingResult,
+        crisis_or_reactive_flag: checkin.crisisOrReactiveFlag,
+        rule_matched: checkin.ruleMatched,
+        intervention_category: checkin.interventionCategory,
+        llm_bypassed: checkin.llmBypassed,
+        created_at: checkin.createdAt,
+      },
+      { onConflict: 'participant_token,decision_point' }
+    );
+  } catch {
+    // Fallback silent
+  }
+}
+
+export async function syncChatMessageToSupabase(msg: StoredChatMessage): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('chat_messages').upsert(
+      {
+        id: msg.id,
+        participant_token: msg.participantToken,
+        sender_role: msg.senderRole,
+        encrypted_content: msg.encryptedContent,
+        pii_redacted_count: msg.piiRedactedCount,
+        safety_flag_triggered: msg.safetyFlagTriggered,
+        safety_classification: msg.safetyClassification,
+        safety_bypass_ms: msg.safetyBypassMs,
+        model_name: msg.modelName,
+        system_prompt_version: msg.systemPromptVersion,
+        prompt_hash: msg.promptHash,
+        screen_cleared: msg.screenCleared,
+        created_at: msg.createdAt,
+      },
+      { onConflict: 'id' }
+    );
+  } catch {
+    // Fallback silent
+  }
+}
+
+export async function markSupabaseChatHistoryCleared(token: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase
+      .from('chat_messages')
+      .update({ screen_cleared: true })
+      .eq('participant_token', token);
+  } catch {
+    // Fallback silent
+  }
+}
+
+export async function syncKitStatusToSupabase(kit: KitStatusRecord): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('kit_status').upsert(
+      {
+        participant_token: kit.participantToken,
+        kit_code: kit.kitCode,
+        received_confirmed: kit.receivedConfirmed,
+        received_at: kit.receivedAt,
+        storage_checked: kit.storageChecked,
+        simulation_completed: kit.simulationCompleted,
+        self_reported_line_reading: kit.selfReportedLineReading,
+        updated_at: kit.updatedAt,
+      },
+      { onConflict: 'participant_token' }
+    );
+  } catch {
+    // Fallback silent
+  }
+}
+
+export async function syncLinkageToSupabase(reqRecord: LinkageRequestRecord): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('linkage_requests').upsert(
+      {
+        id: reqRecord.id,
+        participant_token: reqRecord.participantToken,
+        pathway: reqRecord.pathway,
+        request_type: reqRecord.requestType,
+        high_anxiety_priority: reqRecord.highAnxietyPriority,
+        sla_target_hours: reqRecord.slaTargetHours,
+        preferred_time_slot: reqRecord.preferredTimeSlot,
+        anonymous_kit_code: reqRecord.anonymousKitCode,
+        retest_reminder_date: reqRecord.retestReminderDate,
+        status: reqRecord.status,
+        counselor_notes: reqRecord.counselorNotes,
+        created_at: reqRecord.createdAt,
+        responded_at: reqRecord.respondedAt,
+      },
+      { onConflict: 'id' }
+    );
+  } catch {
+    // Fallback silent
+  }
 }
 
 function createInitialSeedState(): AppDatabaseState {
@@ -412,16 +779,15 @@ export function appendAuditLog(
   // Jika Supabase dikonfigurasi, sinkronkan ke tabel audit_log secara asinkron
   const supabase = getSupabaseClient();
   if (supabase) {
-    supabase
-      .from('audit_log')
-      .insert({
+    void Promise.resolve(
+      supabase.from('audit_log').insert({
         actor_role: newLog.actorRole,
         actor_id: newLog.actorId,
         action_type: newLog.actionType,
         target_entity: newLog.targetEntity,
         metadata: newLog.metadata,
       })
-      .then(() => {});
+    ).catch(() => {});
   }
 
   return newLog;
@@ -442,7 +808,7 @@ export function getDecryptedChatForParticipant(
     });
 }
 
-export function recordCheckinAndTriggerJitai(
+export async function recordCheckinAndTriggerJitai(
   state: AppDatabaseState,
   token: string,
   input: CheckinInput,
@@ -505,7 +871,7 @@ export function recordCheckinAndTriggerJitai(
   }
 
   // Tambahkan pesan intervensi otomatis ke ruang chat
-  state.chatMessages.push({
+  const autoChatMsg: StoredChatMessage = {
     id: `msg-dp-${Date.now()}`,
     participantToken: token,
     senderRole: decision.llmBypassed ? 'SYSTEM_BYPASS' : 'ASSISTANT',
@@ -523,7 +889,15 @@ export function recordCheckinAndTriggerJitai(
     promptHash: 'layer1-deterministic-trigger',
     screenCleared: false,
     createdAt: new Date().toISOString(),
-  });
+  };
+  state.chatMessages.push(autoChatMsg);
+
+  // Sinkronkan langsung ke Supabase sebelum mengembalikan response
+  await Promise.all([
+    syncParticipantToSupabase(participant),
+    syncCheckinToSupabase(checkinRecord),
+    syncChatMessageToSupabase(autoChatMsg),
+  ]);
 
   appendAuditLog(state, {
     actorRole: 'PARTICIPANT',

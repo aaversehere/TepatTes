@@ -1,15 +1,24 @@
 import { NextResponse } from 'next/server';
-import { appendAuditLog, loadStore, saveStore } from '@/lib/store';
+import {
+  appendAuditLog,
+  getSupabaseClient,
+  loadStore,
+  saveStore,
+} from '@/lib/store';
 
 export async function GET() {
   const state = loadStore();
+  const supabase = getSupabaseClient();
 
   appendAuditLog(state, {
     actorRole: 'ADMIN',
     actorId: 'RESEARCHER-ADMIN',
     actionType: 'EXPORT_ANONYMIZED_SPSS_CSV',
     targetEntity: 'questionnaire_responses',
-    metadata: { exportedCohortSize: state.participants.length },
+    metadata: {
+      exportedCohortSize: state.participants.length,
+      supabaseSource: Boolean(supabase),
+    },
   });
   saveStore(state);
 
@@ -42,6 +51,74 @@ export async function GET() {
     'Fidelity_Min_2of3_DP',
     'Active_Linkage_Requested',
   ];
+
+  // Jika Supabase aktif & berisi data, ambil langsung dari View v_spss_research_dataset
+  if (supabase) {
+    try {
+      const { data: sbRows, error } = await supabase
+        .from('v_spss_research_dataset')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (!error && Array.isArray(sbRows) && sbRows.length > 0) {
+        const csvEscape = (val: unknown) => {
+          if (val === null || val === undefined) return '';
+          const str = String(val);
+          return str.includes(',') || str.includes('"') || str.includes('\n')
+            ? `"${str.replace(/"/g, '""')}"`
+            : str;
+        };
+
+        const dbCsvRows = sbRows.map((r) => {
+          const dpCount =
+            (r.dp1_rule ? 1 : 0) + (r.dp2_rule ? 1 : 0) + (r.dp3_rule ? 1 : 0);
+          return [
+            r.token_pseudonim,
+            r.cluster_code,
+            r.group_allocation_x,
+            r.consent_given,
+            r.usia,
+            r.jenis_kelamin,
+            r.kelas,
+            r.riwayat_info_hiv,
+            r.status_perangkat,
+            r.pre_pt_total ?? '',
+            r.pre_se_total ?? '',
+            r.pre_int_total ?? '',
+            r.pre_hs_total ?? '',
+            r.post_pt_total ?? '',
+            r.post_se_total ?? '',
+            r.post_int_total ?? '',
+            r.post_hs_total ?? '',
+            r.delta_pt ?? '',
+            r.delta_se ?? '',
+            r.delta_int ?? '',
+            r.delta_hs ?? '',
+            r.dp1_rule ?? '',
+            r.dp2_rule ?? '',
+            r.dp3_rule ?? '',
+            dpCount,
+            dpCount >= 2 ? 1 : 0,
+            0,
+          ]
+            .map(csvEscape)
+            .join(',');
+        });
+
+        const dbCsvContent = [headers.join(','), ...dbCsvRows].join('\n');
+        return new NextResponse(dbCsvContent, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition':
+              'attachment; filename="TEPATTES_Supabase_SPSS_Export.csv"',
+          },
+        });
+      }
+    } catch {
+      // Fallback ke store lokal
+    }
+  }
 
   const rows = state.participants.map((p) => {
     const pre = state.questionnaires.find(
