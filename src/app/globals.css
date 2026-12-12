@@ -169,10 +169,15 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  width: 100%;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
   background-color: var(--ground);
   color: var(--text);
   font-family: var(--font);
@@ -200,11 +205,12 @@ table,
   border-radius: 6px;
 }
 
-/* ---------- Neo-Tactile Youth Pop Shell ---------- */
+/* ---------- Neo-Tactile Youth Pop Shell (Full Ratio Laptop & Mobile) ---------- */
 .framed-app {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  min-height: 100svh;
+  width: 100%;
+  min-height: 100dvh;
   background: var(--ground);
   background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
   background-size: 22px 22px;
@@ -217,7 +223,7 @@ table,
 .framed-sidebar {
   position: sticky;
   top: 0;
-  height: 100svh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -230,8 +236,9 @@ table,
 .framed-main-col {
   display: flex;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
-  min-height: 100svh;
+  min-height: 100dvh;
   background: transparent;
 }
 
@@ -241,7 +248,7 @@ table,
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 28px;
+  padding: 0 clamp(20px, 2.5vw, 36px);
   position: sticky;
   top: 0;
   z-index: 25;
@@ -249,14 +256,14 @@ table,
   border-bottom: 2px solid var(--border);
 }
 
-/* Open-Plane Canvas */
+/* Full-Ratio Fluid Canvas (Fills Laptop & Desktop Screen Cleanly) */
 .work-sheet {
   flex: 1;
   background: transparent;
-  padding: 22px 28px 96px;
-  max-width: 1160px;
+  padding: 22px clamp(20px, 2.5vw, 36px) 56px;
+  max-width: 100%;
   width: 100%;
-  margin: 0 auto;
+  margin: 0;
   min-width: 0;
 }
 
@@ -1221,7 +1228,8 @@ select.input-field:focus {
   }
 
   .work-sheet {
-    padding: 14px 14px calc(98px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 12px calc(94px + env(safe-area-inset-bottom, 0px));
+    width: 100%;
     max-width: 100%;
   }
 
@@ -1263,16 +1271,17 @@ select.input-field:focus {
     width: 100%;
   }
 
-  /* Neo-Tactile Floating Dock Bottom Navigation Bar for Mobile Phones */
+  /* Neo-Tactile Floating Dock Bottom Navigation Bar for Mobile Phones (Full Ratio Width) */
   .mobile-bottom-nav {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     position: fixed;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    left: 12px;
-    right: 12px;
-    max-width: 460px;
-    margin: 0 auto;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+    margin: 0;
     z-index: 50;
     height: 64px;
     padding: 5px 6px;
@@ -1485,12 +1494,30 @@ select.input-field:focus {
   border-color: #334868;
 }
 
-/* ---------- Interactive Video Edukasi Player & Playlist ---------- */
+/* ---------- Interactive Video Edukasi Player & Playlist (Full Ratio) ---------- */
 .video-learning-layout {
   display: grid;
-  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+  gap: 22px;
+  width: 100%;
   align-items: start;
+}
+
+.chat-panel-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100dvh - 210px);
+  min-height: 500px;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .chat-panel-shell {
+    height: calc(100dvh - 235px);
+    min-height: 430px;
+  }
 }
 
 .video-player-stage {
@@ -2328,12 +2355,13 @@ select.input-field:focus {
    ========================================================================= */
 
 .auth-wrapper {
-  min-height: 100svh;
+  min-height: 100dvh;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 36px 20px;
+  padding: 24px 14px;
   background: var(--ground);
   background-image: radial-gradient(rgba(15, 23, 42, 0.065) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
@@ -2345,7 +2373,7 @@ select.input-field:focus {
 
 .auth-container {
   width: 100%;
-  max-width: 490px;
+  max-width: 100%;
   margin: 0 auto;
   transition: all 0.25s ease;
 }
@@ -2461,13 +2489,18 @@ select.input-field:focus {
   gap: 14px;
 }
 
-/* Tablet & Laptop Ratio (>= 768px): 2 Kolom Berdampingan */
+/* Tablet & Laptop Ratio (>= 768px): 2 Kolom Berdampingan Full Ratio */
 @media (min-width: 768px) {
+  .auth-wrapper {
+    padding: 32px clamp(24px, 4vw, 64px);
+  }
+
   .auth-container {
-    max-width: 1040px;
+    width: 100%;
+    max-width: min(1320px, 94vw);
     display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: 44px;
+    grid-template-columns: 1.05fr 1fr;
+    gap: clamp(32px, 4vw, 64px);
     align-items: center;
   }
 
@@ -2493,7 +2526,8 @@ select.input-field:focus {
   }
 
   .auth-brand-desc {
-    font-size: 14px;
+    font-size: 14.5px;
+    max-width: 440px;
   }
 
   .auth-password-row {
@@ -2504,8 +2538,8 @@ select.input-field:focus {
 
 @media (min-width: 1024px) {
   .auth-container {
-    max-width: 1120px;
-    gap: 52px;
+    max-width: min(1380px, 94vw);
+    gap: clamp(44px, 5vw, 76px);
   }
 
   .auth-brand-header {
@@ -2519,7 +2553,7 @@ select.input-field:focus {
   }
 
   .auth-brand-title {
-    font-size: 40px;
+    font-size: 42px;
   }
 }
 

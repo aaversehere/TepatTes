@@ -1248,9 +1248,15 @@ export default function SenyapWebApp() {
       // Tetap lanjut bila sedang offline (data sudah aman di localStorage)
     }
 
-    showToast('Kuesioner penelitian berhasil disimpan! Melanjutkan ke Video Edukasi...');
+    const nextTabForGroup =
+      currentUser.groupAllocation === 'CONTROL' ? 'CHATBOT' : 'VIDEO';
+    showToast(
+      currentUser.groupAllocation === 'CONTROL'
+        ? 'Kuesioner penelitian berhasil disimpan! Melanjutkan ke Chatbot AI...'
+        : 'Kuesioner penelitian berhasil disimpan! Melanjutkan ke Video Edukasi...'
+    );
     setTimeout(() => {
-      setActiveTab('VIDEO');
+      setActiveTab(nextTabForGroup);
     }, 700);
   };
 
@@ -1832,7 +1838,7 @@ export default function SenyapWebApp() {
                           lineHeight: 1.4,
                         }}
                       >
-                        Sistem JITAI (DP1–DP3), Konsultasi AI & Kit OraQuick®
+                        Akses Penuh: Video Edukasi, Sistem JITAI (DP1–DP3), Chatbot AI & Modul
                       </span>
                     </button>
 
@@ -1898,7 +1904,7 @@ export default function SenyapWebApp() {
                           lineHeight: 1.4,
                         }}
                       >
-                        Edukasi Video Digital, Panduan Kit & Direktori PKPR
+                        Konsultasi Chatbot AI, Kuesioner & Modul (Tanpa Video Edukasi)
                       </span>
                     </button>
                   </div>
@@ -2149,19 +2155,36 @@ export default function SenyapWebApp() {
             <IconVideoPlay active={activeTab === 'VIDEO'} />
             <span>Video Edukasi</span>
           </span>
-          <span
-            style={{
-              fontSize: 11,
-              fontFamily: 'var(--font-code)',
-              color:
-                watchedVideosCount === educationalVideos.length
-                  ? 'var(--positive)'
-                  : 'var(--muted)',
-              fontWeight: 600,
-            }}
-          >
-            {watchedVideosCount}/{educationalVideos.length}
-          </span>
+          {currentUser.groupAllocation === 'CONTROL' ? (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: 10.5,
+                color: 'var(--faint)',
+                fontWeight: 700,
+              }}
+              title="Video Edukasi tidak tersedia untuk Kelompok Kontrol"
+            >
+              <Lock size={11} />
+              <span>Terkunci</span>
+            </span>
+          ) : (
+            <span
+              style={{
+                fontSize: 11,
+                fontFamily: 'var(--font-code)',
+                color:
+                  watchedVideosCount === educationalVideos.length
+                    ? 'var(--positive)'
+                    : 'var(--muted)',
+                fontWeight: 600,
+              }}
+            >
+              {watchedVideosCount}/{educationalVideos.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -2177,18 +2200,6 @@ export default function SenyapWebApp() {
             <IconConsult active={activeTab === 'CHATBOT'} />
             <span>Konsultasi AI</span>
           </span>
-          {currentUser.groupAllocation === 'CONTROL' && (
-            <span
-              style={{
-                fontSize: 10.5,
-                color: 'var(--faint)',
-                fontWeight: 600,
-              }}
-              title="Fitur percakapan AI dibatasi pada Kelompok Kontrol"
-            >
-              Kontrol
-            </span>
-          )}
         </button>
 
         <button
@@ -2552,7 +2563,7 @@ export default function SenyapWebApp() {
                     <p style={{ fontSize: 13.5, color: 'var(--muted)', maxWidth: 540, margin: '0 auto 18px', lineHeight: 1.55 }}>
                       Sesuai protokol penelitian skripsi, evaluasi adaptif harian berbasis titik keputusan (DP1 pada Hari ke-1, DP2 pada Hari ke-4, dan DP3 pada Hari ke-8) yang memutakhirkan variabel penyesuaian (tailoring variables) secara real-time merupakan perlakuan adaptif untuk Kelompok Intervensi.
                     </p>
-                    <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         className="btn primary"
@@ -2563,9 +2574,9 @@ export default function SenyapWebApp() {
                       <button
                         type="button"
                         className="btn"
-                        onClick={() => setActiveTab('VIDEO')}
+                        onClick={() => setActiveTab('CHATBOT')}
                       >
-                        Buka Video Edukasi
+                        Buka Konsultasi Chatbot AI
                       </button>
                     </div>
                   </div>
@@ -2899,10 +2910,18 @@ export default function SenyapWebApp() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActiveTab('VIDEO')}
+                      onClick={() =>
+                        setActiveTab(
+                          currentUser.groupAllocation === 'CONTROL' ? 'CHATBOT' : 'VIDEO'
+                        )
+                      }
                       className="btn primary"
                     >
-                      <span>Buka Video Edukasi</span>
+                      <span>
+                        {currentUser.groupAllocation === 'CONTROL'
+                          ? 'Buka Konsultasi Chatbot AI'
+                          : 'Buka Video Edukasi'}
+                      </span>
                       <ChevronRight size={15} />
                     </button>
                   </div>
@@ -2991,8 +3010,8 @@ export default function SenyapWebApp() {
                           style={{ fontWeight: 800, fontSize: 11 }}
                         >
                           {currentUser.groupAllocation === 'CONTROL'
-                            ? 'X = 0 • Edukasi Digital Video'
-                            : 'X = 1 • JITAI Adaptif + AI Chatbot'}
+                            ? 'X = 0 • Chatbot AI (Tanpa Video Edukasi)'
+                            : 'X = 1 • Akses Penuh Video + JITAI + Chatbot AI'}
                         </span>
                       </div>
                     </div>
@@ -3267,33 +3286,58 @@ export default function SenyapWebApp() {
 
                         return (
                           <div key={construct.code} style={{ display: 'grid', gap: 12 }}>
-                            {/* Section Header Card Sesuai Mockup Referensi */}
+                            {/* Section Header Card Sesuai Instrumen Resmi 30 Butir */}
                             <div className="mockup-section-card">
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                                 <div className="mockup-section-title">
-                                  Bagian {construct.code === 'PT' ? 'A' : construct.code === 'SE' ? 'B' : construct.code === 'INT' ? 'C' : 'D'}: {construct.name} ({construct.code}1–{construct.code}{construct.items.length})
+                                  Bagian {construct.code === 'PT' ? 'A' : construct.code === 'SE' ? 'B' : construct.code === 'INT' ? 'C' : 'D'}. {construct.name} ({construct.code}1–{construct.code}{construct.items.length})
                                 </div>
                                 <span className="pill teal" style={{ height: 24, fontSize: 11 }}>
                                   Skor: {subscaleScore} / {construct.range[1]}
                                 </span>
                               </div>
                               <p className="mockup-section-desc">
-                                {construct.code === 'PT' && 'Tingkat kepercayaan terhadap jaminan keamanan teknis dan kerahasiaan data sistem (Skor 8–40).'}
-                                {construct.code === 'SE' && 'Tingkat keyakinan diri dalam melaksanakan langkah skrining mandiri secara tepat (Skor 8–40).'}
-                                {construct.code === 'INT' && 'Komitmen dan niat perilaku melaksanakan tes HIV mandiri kerangka TACT (Skor 6–30).'}
-                                {construct.code === 'HS' && 'Kesiapan mengakses layanan bantuan dan konseling kesehatan remaja PKPR (Skor 8–40).'}
+                                <strong>Petunjuk responden:</strong>{' '}
+                                {(construct as { promptLead?: string }).promptLead ||
+                                  'Pilih satu angka dari 1 sampai 5 yang paling menggambarkan kondisi kamu.'}
                               </p>
                             </div>
 
-                            {/* Daftar Butir Pertanyaan (Card Per Butir dengan 5 Lingkaran) */}
+                            {/* Daftar Butir Pertanyaan (Card Per Butir dengan 5 Skala Taktil) */}
                             {construct.items.map((item) => {
                               const selectedVal = answers[item.code] || 0;
+                              const leftAnchor =
+                                construct.code === 'SE'
+                                  ? '1 · Sangat Tidak Yakin'
+                                  : construct.code === 'HS'
+                                  ? '1 · Sangat Tidak Mungkin'
+                                  : '1 · Sangat Tidak Setuju';
+                              const rightAnchor =
+                                construct.code === 'SE'
+                                  ? '5 · Sangat Yakin'
+                                  : construct.code === 'HS'
+                                  ? '5 · Sangat Mungkin'
+                                  : '5 · Sangat Setuju';
 
                               return (
                                 <div key={item.code} className="mockup-question-card">
                                   <div className="mockup-question-header">
                                     <span className="mockup-item-code">{item.code}</span>
-                                    <p className="mockup-item-text">{item.text}</p>
+                                    <div style={{ minWidth: 0, flex: 1 }}>
+                                      <div
+                                        style={{
+                                          fontSize: 11,
+                                          fontWeight: 700,
+                                          color: 'var(--muted)',
+                                          marginBottom: 3,
+                                          textTransform: 'uppercase',
+                                          letterSpacing: '0.03em',
+                                        }}
+                                      >
+                                        {item.dimension}
+                                      </div>
+                                      <p className="mockup-item-text">{item.text}</p>
+                                    </div>
                                   </div>
 
                                   <div className="likert-circles-container">
@@ -3321,8 +3365,8 @@ export default function SenyapWebApp() {
                                       })}
                                     </div>
                                     <div className="likert-anchors-row">
-                                      <span>Sangat Tidak Setuju</span>
-                                      <span>Sangat Setuju</span>
+                                      <span>{leftAnchor}</span>
+                                      <span>{rightAnchor}</span>
                                     </div>
                                   </div>
                                 </div>
@@ -3361,7 +3405,11 @@ export default function SenyapWebApp() {
                       style={{ height: 46, padding: '0 24px', fontSize: 15 }}
                     >
                       <Check size={18} />
-                      <span>Simpan Kuesioner & Lanjut ke Video Edukasi</span>
+                      <span>
+                        {currentUser.groupAllocation === 'CONTROL'
+                          ? 'Simpan Kuesioner & Lanjut ke Chatbot AI'
+                          : 'Simpan Kuesioner & Lanjut ke Video Edukasi'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -3372,9 +3420,96 @@ export default function SenyapWebApp() {
           )}
 
           {/* ===============================================================
-              2. HALAMAN VIDEO EDUKASI (28 Episode Lengkap dari /public/Video)
+              2. HALAMAN VIDEO EDUKASI (28 Episode Lengkap — Terkunci untuk Kelompok Kontrol)
              =============================================================== */}
           {activeTab === 'VIDEO' && (
+            currentUser.groupAllocation === 'CONTROL' ? (
+              <div>
+                <div className="title-row">
+                  <div>
+                    <h1>Video Edukasi</h1>
+                    <p className="sub">
+                      Materi rangkaian 28 video edukasi kesehatan reproduksi & skrining mandiri OraQuick®.
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="panel"
+                  style={{
+                    padding: '40px 24px',
+                    textAlign: 'center',
+                    maxWidth: 680,
+                    margin: '20px auto',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: 16,
+                      background: '#fef08a',
+                      border: '2px solid #0f172a',
+                      boxShadow: '3px 3px 0px #0f172a',
+                      display: 'grid',
+                      placeItems: 'center',
+                      margin: '0 auto 16px',
+                      color: '#0f172a',
+                    }}
+                  >
+                    <Lock size={30} />
+                  </div>
+
+                  <span
+                    className="pill slate"
+                    style={{
+                      display: 'inline-flex',
+                      margin: '0 auto 12px',
+                      padding: '4px 12px',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    Fitur Khusus Kelompok Intervensi (X = 1)
+                  </span>
+
+                  <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '0 0 10px' }}>
+                    Video Edukasi Tidak Tersedia untuk Kelompok Kontrol
+                  </h2>
+
+                  <p
+                    style={{
+                      fontSize: 14,
+                      color: 'var(--muted)',
+                      lineHeight: 1.6,
+                      margin: '0 auto 24px',
+                      maxWidth: 540,
+                    }}
+                  >
+                    Sesuai pembagian kelompok pada penelitian ini, peserta Kelompok Kontrol (X = 0) tidak mendapatkan materi Video Edukasi, namun dapat berkonsultasi dan bertanya langsung melalui fitur <strong>Konsultasi Chatbot AI</strong>.
+                  </p>
+
+                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => setActiveTab('CHATBOT')}
+                    >
+                      <IconConsult size={16} active />
+                      <span>Buka Konsultasi Chatbot AI</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => setActiveTab('KUESIONER')}
+                    >
+                      <IconSurvey size={15} />
+                      <span>Kembali ke Kuesioner</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div>
               <div className="title-row">
                 <div>
@@ -3784,131 +3919,13 @@ export default function SenyapWebApp() {
                 </button>
               </div>
             </div>
+            )
           )}
 
           {/* ===============================================================
-              3. HALAMAN CHATBOT (Interaktif, Ramah & Berpelindung Privasi)
+              3. HALAMAN CHATBOT (Terbuka untuk Kelompok Intervensi & Kelompok Kontrol)
              =============================================================== */}
           {activeTab === 'CHATBOT' && (
-            currentUser.groupAllocation === 'CONTROL' ? (
-              <div>
-                <div className="title-row">
-                  <div>
-                    <h1>Chatbot Edukasi AI</h1>
-                    <p className="sub">
-                      Fitur Asisten Cerdas Tanya TepatTes AI & Intervensi Adaptif Real-Time JITAI.
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  className="panel"
-                  style={{
-                    padding: '40px 24px',
-                    textAlign: 'center',
-                    maxWidth: 640,
-                    margin: '20px auto',
-                    borderRadius: 'var(--radius-panel)',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 64,
-                      height: 64,
-                      borderRadius: '50%',
-                      background: 'rgba(13, 148, 136, 0.12)',
-                      display: 'grid',
-                      placeItems: 'center',
-                      margin: '0 auto 16px',
-                      color: '#0d9488',
-                    }}
-                  >
-                    <Lock size={32} />
-                  </div>
-
-                  <span
-                    className="pill slate"
-                    style={{
-                      display: 'inline-block',
-                      padding: '4px 12px',
-                      fontSize: 12,
-                      fontWeight: 800,
-                      marginBottom: 12,
-                    }}
-                  >
-                    Fitur Khusus Kelompok Intervensi (X = 1)
-                  </span>
-
-                  <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '0 0 10px' }}>
-                    Interaksi Percakapan AI Tidak Tersedia untuk Kelompok Kontrol
-                  </h2>
-
-                  <p
-                    style={{
-                      fontSize: 14,
-                      color: 'var(--muted)',
-                      lineHeight: 1.6,
-                      margin: '0 auto 24px',
-                      maxWidth: 540,
-                    }}
-                  >
-                    Sesuai protokol penelitian kuasi-eksperimen (Abdullah Azzam, 2026), kelompok kontrol (X = 0) tidak menerima intervensi percakapan berbasis kecerdasan buatan (Generative AI/LLM) maupun titik keputusan adaptif JITAI (DP1–DP3).
-                  </p>
-
-                  {/* Direktori Layanan PKPR Puskesmas Tempuran */}
-                  <div
-                    style={{
-                      padding: '18px 20px',
-                      borderRadius: 'var(--radius-inner)',
-                      background: 'var(--raised)',
-                      border: '1.5px solid var(--border)',
-                      textAlign: 'left',
-                      marginBottom: 24,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <Shield size={16} color="var(--accent)" />
-                      <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>
-                        Kesetaraan Akses Layanan: PKPR Puskesmas Tempuran
-                      </div>
-                    </div>
-                    <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 10px', lineHeight: 1.5 }}>
-                      Peserta Kelompok Kontrol tetap disetarakan aksesnya terhadap informasi dasar penggunaan kit OraQuick® HIVST dan direktori rujukan reguler Pelayanan Kesehatan Peduli Remaja (PKPR) Puskesmas Tempuran:
-                    </p>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--muted)', display: 'grid', gap: 6 }}>
-                      <li>
-                        <strong>Lokasi Fasyankes:</strong> Puskesmas Tempuran, Jl. Raya Tempuran, Tempuran, Kabupaten Karawang, Jawa Barat.
-                      </li>
-                      <li>
-                        <strong>Layanan:</strong> Ruang Konseling Remaja Ramah, Konsultasi Kesehatan Reproduksi & HIV/IMS Bebas Stigma.
-                      </li>
-                      <li>
-                        <strong>Prinsip:</strong> 100% Rahasia, Privasi Terlindungi, dan Tanpa Biaya (Gratis untuk Remaja).
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn primary"
-                      onClick={() => setActiveTab('VIDEO')}
-                    >
-                      <IconVideoPlay size={15} active />
-                      <span>Buka Modul Video Edukasi</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setActiveTab('KUESIONER')}
-                    >
-                      <IconSurvey size={15} />
-                      <span>Isi Kuesioner Pre/Posttest</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
             <div>
               <div className="title-row">
                 <div>
@@ -3932,17 +3949,7 @@ export default function SenyapWebApp() {
               </div>
 
               {/* Chat Container */}
-              <div
-                className="panel"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  height: 'calc(100vh - 270px)',
-                  minHeight: 480,
-                  padding: 0,
-                  overflow: 'hidden',
-                }}
-              >
+              <div className="panel chat-panel-shell">
                 {/* Header Chat */}
                 <div
                   style={{
@@ -4184,7 +4191,6 @@ export default function SenyapWebApp() {
                 </div>
               </div>
             </div>
-            )
           )}
 
           {/* ===============================================================

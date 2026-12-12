@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0-RESMI-AZZAM-2026",
+  "version": "1.1.0-RESMI-AZZAM-2026",
   "title": "Kuesioner Penelitian Pengaruh Intervensi Adaptif Berbasis AI terhadap Intensi Tes HIV Mandiri pada Remaja",
   "peneliti": "Abdullah Azzam (NIM. 223001) | Pembimbing: Linlin Lindayani, PhD | STIKep PPNI Jawa Barat",
   "petunjukUmum": "Seluruh tanggapan bersifat rahasia, menggunakan kode token anonim, dan tidak memengaruhi nilai akademik.",
@@ -53,8 +53,9 @@
   "constructs": [
     {
       "code": "PT",
-      "name": "Kepercayaan Privasi (Privacy Trust)",
+      "name": "Skala Privacy Trust",
       "range": [8, 40],
+      "promptLead": "Pilih satu angka dari 1 (Sangat Tidak Setuju) sampai 5 (Sangat Setuju) yang paling sesuai dengan tingkat kepercayaan kamu terhadap sistem digital ini.",
       "scaleType": "LIKERT_STS_SS",
       "scaleLabels": {
         "1": "Sangat Tidak Setuju (STS)",
@@ -73,50 +74,51 @@
       "items": [
         {
           "code": "PT1",
-          "dimension": "Keamanan Teknis (Data Security Trust)",
-          "text": "Saya percaya pengelola sistem menjelaskan dengan jujur bagaimana data pribadi saya dilindungi."
+          "dimension": "Keamanan Teknis",
+          "text": "Saya percaya sistem digital ini memiliki perlindungan keamanan teknis yang kuat untuk menjaga data pribadi saya."
         },
         {
           "code": "PT2",
-          "dimension": "Keamanan Teknis (Data Security Trust)",
-          "text": "Saya percaya informasi saya dalam sistem dikelola dengan cara yang aman sesuai penjelasan yang diberikan."
+          "dimension": "Keamanan Teknis",
+          "text": "Saya yakin riwayat interaksi dan jawaban saya di dalam sistem ini tersimpan secara aman dan terenkripsi."
         },
         {
           "code": "PT3",
-          "dimension": "Keamanan Teknis (Data Security Trust)",
-          "text": "Saya percaya akses terhadap informasi pribadi saya dibatasi pada pihak yang berwenang sesuai penjelasan."
+          "dimension": "Keamanan Teknis",
+          "text": "Saya percaya fitur keamanan pada sistem ini mampu mencegah pihak yang tidak berwenang membuka informasi saya."
         },
         {
           "code": "PT4",
-          "dimension": "Kerahasiaan (Confidentiality & Non-Disclosure)",
-          "text": "Saya percaya informasi sensitif saya tidak akan diberikan kepada sekolah atau guru di luar ketentuan yang dijelaskan."
+          "dimension": "Kerahasiaan",
+          "text": "Saya yakin informasi sensitif yang saya sampaikan di dalam sistem ini tidak akan bocor kepada pihak sekolah atau guru tanpa izin saya."
         },
         {
           "code": "PT5",
-          "dimension": "Kerahasiaan (Confidentiality & Non-Disclosure)",
-          "text": "Saya percaya penggunaan sistem dirancang untuk mengurangi kemungkinan informasi pribadi terlihat oleh orang lain."
+          "dimension": "Kerahasiaan",
+          "text": "Saya percaya identitas dan privasi saya tetap terjaga kerahasiaannya dari anggota keluarga maupun teman sebaya saat menggunakan sistem ini."
         },
         {
           "code": "PT6",
-          "dimension": "Kerahasiaan (Confidentiality & Non-Disclosure)",
-          "text": "Saya merasa cukup percaya pada cara pengelolaan privasi sistem untuk mengajukan pertanyaan tentang HIVST."
+          "dimension": "Kerahasiaan",
+          "text": "Saya merasa aman menyampaikan pertanyaan jujur mengenai skrining HIV karena sistem ini menjamin kerahasiaan percakapan."
         },
         {
           "code": "PT7",
-          "dimension": "Integritas Tujuan (Purpose Integrity Trust)",
-          "text": "Saya percaya penggunaan data saya dibatasi pada tujuan yang telah dijelaskan kepada saya."
+          "dimension": "Integritas Tujuan",
+          "text": "Saya percaya sistem ini hanya menggunakan data saya murni untuk tujuan dukungan edukasi dan kesehatan yang telah dijelaskan."
         },
         {
           "code": "PT8",
-          "dimension": "Integritas Tujuan (Purpose Integrity Trust)",
-          "text": "Saya percaya pengelola sistem bertanggung jawab apabila terjadi masalah perlindungan informasi pribadi."
+          "dimension": "Integritas Tujuan",
+          "text": "Saya yakin pengelola sistem ini dapat dipertanggungjawabkan dan tidak akan menyalahgunakan informasi kesehatan saya untuk tujuan lain."
         }
       ]
     },
     {
       "code": "SE",
-      "name": "Efikasi Diri Tes HIV Mandiri (HIVST Self-Efficacy)",
+      "name": "Skala HIVST Self-Efficacy",
       "range": [8, 40],
+      "promptLead": "Pilih satu angka dari 1 (Sangat Tidak Yakin) sampai 5 (Sangat Yakin) yang paling menggambarkan keyakinan atas kemampuanmu melakukan setiap tahapan berikut.",
       "scaleType": "LIKERT_STY_SY",
       "scaleLabels": {
         "1": "Sangat Tidak Yakin (STY)",
@@ -135,50 +137,51 @@
       "items": [
         {
           "code": "SE1",
-          "dimension": "Kapabilitas Persiapan Kit",
+          "dimension": "Persiapan",
           "text": "Saya mampu mempelajari petunjuk penggunaan kit HIVST dan menyiapkan komponen alat tes secara mandiri di tempat yang privat."
         },
         {
           "code": "SE2",
-          "dimension": "Kapabilitas Persiapan Kit",
-          "text": "Saya yakin mampu menyiapkan komponen kit HIVST mengikuti petunjuk produk yang digunakan."
+          "dimension": "Persiapan",
+          "text": "Saya mampu membuka kemasan tabung cairan penyangga (buffer) dan menyiapkan spatula usap gusi tanpa menumpahkan cairannya."
         },
         {
           "code": "SE3",
-          "dimension": "Kapabilitas Self-Sampling Cairan Oral",
-          "text": "Saya yakin mampu mengambil spesimen HIVST dengan benar sesuai petunjuk produk yang digunakan."
+          "dimension": "Self-Sampling",
+          "text": "Saya mampu melakukan usapan pada gusi atas dan gusi bawah (oral swab) secara benar sesuai langkah pada panduan kit HIVST."
         },
         {
           "code": "SE4",
-          "dimension": "Kapabilitas Prosedur Uji & Waktu Baca",
-          "text": "Saya yakin mampu mengikuti langkah prosedur dan waktu pembacaan hasil sesuai petunjuk kit HIVST."
+          "dimension": "Prosedur Uji",
+          "text": "Saya mampu memasukkan alat tes ke dalam tabung penyangga dan menunggu waktu pembacaan hasil (20–40 menit) sesuai ketentuan prosedur."
         },
         {
           "code": "SE5",
-          "dimension": "Kapabilitas Interpretasi Hasil",
-          "text": "Saya yakin mampu membedakan hasil reaktif, nonreaktif, dan tidak valid berdasarkan contoh pada petunjuk produk."
+          "dimension": "Interpretasi",
+          "text": "Saya mampu membaca dan membedakan tampilan garis hasil nonreaktif, reaktif, maupun invalid pada jendela baca kit HIVST secara tepat."
         },
         {
           "code": "SE6",
-          "dimension": "Pemahaman Masa Jendela (Window Period)",
-          "text": "Saya yakin mampu memahami bahwa hasil HIVST harus ditafsirkan menurut masa jendela dan riwayat pajanan."
+          "dimension": "Window Period",
+          "text": "Saya mampu memahami arti hasil tes dikaitkan dengan periode jendela (window period 3 bulan) sehingga tidak salah menyimpulkan status risiko."
         },
         {
           "code": "SE7",
-          "dimension": "Kapabilitas Regulasi Afektif/Cemas",
+          "dimension": "Regulasi Afektif",
           "text": "Saya mampu mengelola rasa tegang atau cemas saat menunggu dan melihat hasil skrining mandiri HIVST."
         },
         {
           "code": "SE8",
-          "dimension": "Kapabilitas Tindak Lanjut (Linkage)",
+          "dimension": "Linkage",
           "text": "Saya mampu menghubungi petugas konselor kesehatan untuk pemeriksaan konfirmasi atau tes ulang apabila hasil skrining menunjukkan reaktif atau invalid."
         }
       ]
     },
     {
       "code": "INT",
-      "name": "Intensi Tes HIV Mandiri (HIVST Intention - Kerangka TACT)",
+      "name": "Skala Intensi HIVST Berbasis Kerangka TACT",
       "range": [6, 30],
+      "promptLead": "Pilih satu angka dari 1 (Sangat Tidak Setuju) sampai 5 (Sangat Setuju) yang paling menggambarkan niat dan rencanamu menggunakan kit HIVST dalam 14 hari ke depan.",
       "scaleType": "LIKERT_STS_SS",
       "scaleLabels": {
         "1": "Sangat Tidak Setuju (STS)",
@@ -197,41 +200,41 @@
       "items": [
         {
           "code": "INT1",
-          "dimension": "Willingness & Target",
-          "text": "Saya bersedia mempertimbangkan menggunakan kit HIVST yang tersedia secara sah apabila saya membutuhkan skrining HIV."
+          "dimension": "Target & Willingness",
+          "text": "Saya bersedia menggunakan kit HIVST berbasis cairan oral yang saya terima untuk mengetahui status skrining HIV saya."
         },
         {
           "code": "INT2",
-          "dimension": "Action & Private Context",
-          "text": "Saya berniat mengikuti petunjuk penggunaan HIVST di tempat yang menjaga privasi saya apabila memutuskan melakukan tes."
+          "dimension": "Action & Context",
+          "text": "Saya berniat menjalankan sendiri pengambilan sampel usapan gusi dan membaca hasil kit HIVST tersebut di ruang pribadi saya."
         },
         {
           "code": "INT3",
-          "dimension": "Time Commitment (14 Hari)",
-          "text": "Saya berencana mempertimbangkan penggunaan HIVST dalam 14 hari setelah program ini apabila saya membutuhkan skrining HIV."
+          "dimension": "Time (14 Hari)",
+          "text": "Saya berencana menggunakan kit HIVST yang telah saya terima dalam rentang waktu 14 hari ke depan setelah program ini selesai."
         },
         {
           "code": "INT4",
-          "dimension": "Specific Plan & Context",
-          "text": "Saya telah memikirkan kapan dan di mana saya dapat menggunakan HIVST secara privat apabila saya memutuskan melakukannya."
+          "dimension": "Specific Plan",
+          "text": "Saya sudah memikirkan waktu dan tempat pribadi yang aman untuk melaksanakan tes mandiri dengan kit HIVST tersebut dalam 2 minggu ini."
         },
         {
           "code": "INT5",
-          "dimension": "Determination / Effort",
-          "text": "Saya akan berusaha menyediakan waktu untuk HIVST apabila saya memutuskan melakukan skrining."
+          "dimension": "Determination",
+          "text": "Saya akan tetap meluangkan waktu untuk menyelesaikan prosedur skrining dengan kit HIVST ini meskipun jadwal kegiatan sekolah saya padat."
         },
         {
           "code": "INT6",
-          "dimension": "Complete TACT Commitment",
-          "text": "Secara keseluruhan, saya berniat menggunakan HIVST sesuai petunjuk dalam 14 hari setelah program apabila diperlukan."
+          "dimension": "Complete TACT",
+          "text": "Secara keseluruhan, saya memiliki niat yang kuat untuk menuntaskan penggunaan kit HIVST ini secara mandiri sesuai petunjuk dalam 14 hari ke depan."
         }
       ]
     },
     {
       "code": "HS",
-      "name": "Kesiapan Pencarian Bantuan Terkait HIV (Help-Seeking Readiness)",
+      "name": "Skala Help-Seeking Intention/Readiness terkait HIV",
       "range": [8, 40],
-      "promptLead": "Apabila Anda menghadapi kekhawatiran terkait risiko HIV atau membutuhkan kejelasan mengenai tes skrining HIV mandiri (HIVST), seberapa mungkin Anda akan melakukan langkah-langkah pencarian bantuan berikut?",
+      "promptLead": "Apabila kamu memiliki pertanyaan, keraguan, atau kebutuhan tindak lanjut terkait skrining dan pencegahan HIV, seberapa besar kemungkinan kamu melakukan hal berikut? Pilih satu angka dari 1 (Sangat Tidak Mungkin) sampai 5 (Sangat Mungkin).",
       "scaleType": "LIKERT_STM_SM",
       "scaleLabels": {
         "1": "Sangat Tidak Mungkin (STM)",
@@ -250,42 +253,42 @@
       "items": [
         {
           "code": "HS1",
-          "dimension": "Kesiapan Informasi Resmi",
+          "dimension": "Info Resmi",
           "text": "Mencari informasi lanjutan mengenai periode jendela (window period) dan pencegahan HIV melalui panduan resmi di dalam sistem."
         },
         {
           "code": "HS2",
-          "dimension": "Kesiapan Informasi Resmi",
+          "dimension": "Info Resmi",
           "text": "Mengajukan pertanyaan tentang keraguan hasil skrining HIVST kepada layanan informasi kesehatan resmi yang terjamin kerahasiaannya."
         },
         {
           "code": "HS3",
-          "dimension": "Intensi Bantuan Formal (PKPR)",
+          "dimension": "Formal PKPR",
           "text": "Menghubungi petugas konselor Pelayanan Kesehatan Peduli Remaja (PKPR) Puskesmas untuk berkonsultasi mengenai hasil HIVST saya."
         },
         {
           "code": "HS4",
-          "dimension": "Intensi Bantuan Formal (Nakes)",
+          "dimension": "Formal Nakes",
           "text": "Berkonsultasi dengan dokter, perawat, atau bidan di fasilitas kesehatan mitra apabila saya mengalami kecemasan terkait risiko HIV."
         },
         {
           "code": "HS5",
-          "dimension": "Intensi Bantuan Formal (Telecounseling)",
+          "dimension": "Telecounseling",
           "text": "Memanfaatkan layanan konseling jarak jauh (telecounseling atau pendamping kesehatan terlatih) yang direkomendasikan sistem."
         },
         {
           "code": "HS6",
-          "dimension": "Intensi Bantuan Informal Dewasa",
+          "dimension": "Informal Dewasa",
           "text": "Meminta dukungan emosional atau saran dari orang dewasa yang paling saya percaya (seperti orang tua/wali atau guru BK/UKS) jika saya membutuhkan pendampingan ke layanan kesehatan."
         },
         {
           "code": "HS7",
-          "dimension": "Intensi Bantuan Informal Sebaya",
+          "dimension": "Informal Sebaya",
           "text": "Berdiskusi secara bijak dengan teman sebaya atau pendamping sebaya (peer educator) yang terlatih mengenai cara mengakses layanan ramah remaja."
         },
         {
           "code": "HS8",
-          "dimension": "Kesiapan Rujukan Aktif (Active Linkage)",
+          "dimension": "Active Linkage",
           "text": "Menggunakan fitur rujukan aktif (active linkage) pada sistem untuk menjadwalkan tes konfirmasi atau layanan pencegahan di Puskesmas apabila diperlukan."
         }
       ]
