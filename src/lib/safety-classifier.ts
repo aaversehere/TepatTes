@@ -71,6 +71,9 @@ export const VALIDATED_REACTIVE_RESPONSE =
 export const VALIDATED_INVALID_RESPONSE =
   'Terima kasih sudah mengabarkan. Jika **garis kontrol C tidak muncul** (meskipun ada garis di T atau jendela hasil kosong), maka hasil skrining dinyatakan **INVALID (Tidak Sah)**.\n\nHal ini bukan berarti positif ataupun negatif, biasanya terjadi karena cairan penyangga kurang terserap atau usapan gusi belum merata. Kamu dapat langsung menekan tombol **Ajukan Kit Pengganti Anonim / Hubungi Konselor PKPR** di bawah untuk mendapatkan kit baru atau panduan *assisted testing* secara rahasia. *(Ingat: HIVST adalah tes skrining awal dengan masa jendela / window period 12 minggu).*';
 
+export const VALIDATED_OUT_OF_DOMAIN_RESPONSE =
+  'Wah, topik itu di luar keahlianku ya. Aku khusus jadi teman ngobrol kamu seputar **ilmu kesehatan HIV**, pencegahan, mitos vs fakta penularan, cara pakai alat tes mandiri (OraQuick®), masa jendela (*window period* 12 minggu), dan layanan konseling ramah remaja.\n\nAda yang lagi bikin kamu penasaran soal HIV atau skrining mandiri? Yuk tanyain aja ke aku!';
+
 /**
  * Safety Classifier Rule-Based (<200 ms)
  * Memindai input pengguna sebelum dikirim ke LLM. Jika krisis atau hasil reaktif/invalid terdeteksi,
@@ -124,6 +127,22 @@ export function evaluateSafetyInput(input: string): SafetyClassifierResult {
         requiresHumanEscalation: true,
         recommendedLinkagePathway: 'INVALID',
         validatedCalmingResponse: VALIDATED_INVALID_RESPONSE,
+      };
+    }
+  }
+
+  // Prioritas 4: Pertanyaan yang jelas di luar domain kesehatan HIV
+  for (const rule of OUT_OF_DOMAIN_PATTERNS) {
+    if (rule.regex.test(normalized)) {
+      const elapsed = Number((performance.now() - start).toFixed(3));
+      return {
+        triggered: true,
+        classification: 'OUT_OF_DOMAIN',
+        matchedRule: rule.id,
+        executionTimeMs: elapsed,
+        requiresHumanEscalation: false,
+        recommendedLinkagePathway: null,
+        validatedCalmingResponse: VALIDATED_OUT_OF_DOMAIN_RESPONSE,
       };
     }
   }

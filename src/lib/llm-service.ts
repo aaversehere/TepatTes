@@ -7,9 +7,10 @@ import {
   evaluateSafetyInput,
   filterLLMOutput,
   SafetyClassificationType,
+  VALIDATED_OUT_OF_DOMAIN_RESPONSE,
 } from './safety-classifier';
 
-export const SYSTEM_PROMPT_VERSION = 'v1.1.0-TEPATTES-CONVERSATIONAL-AI';
+export const SYSTEM_PROMPT_VERSION = 'v2.0.0-TEPATTES-HIV-DOMAIN-AI';
 
 export interface ChatHistoryItem {
   role: 'user' | 'assistant';
@@ -21,15 +22,37 @@ export function buildSystemPrompt(activeCategoryCode?: RuleCategoryCode): string
     .map((s) => `- [${s.id}] ${s.title}: ${s.summary}`)
     .join('\n');
 
+  const faqText = knowledgeBase.faqKnowledge
+    .map((f) => `- [${f.id}] ${f.topic}: ${f.answer}`)
+    .join('\n');
+
+  const categoryHint = activeCategoryCode
+    ? `\nKonteks sesi edukasi saat ini: kategori dukungan ${activeCategoryCode}.`
+    : '';
+
   return [
-    `Kamu adalah asisten AI pintar, ramah, dan serba tahu bernama "TepatTes AI" (seperti ChatGPT atau Gemini yang cerdas, luwes, bersahabat, dan seru diajak ngobrol).`,
-    `GAYA KOMUNIKASI & KEMAMPUAN:`,
-    `- Gunakan bahasa Indonesia percakapan yang luwes, santai, hangat, suportif, dan ramah (gunakan panggilan santai "aku" dan "kamu").`,
-    `- Kamu BISA dan BOLEH menjawab, berdiskusi, serta membantu TOPIK APA SAJA yang ditanyakan pengguna secara bebas, cerdas, dan menyenangkan (baik pertanyaan umum, sains, teknologi, sekolah, curhat emosi, hobi, maupun pertanyaan random apa pun). Jawablah dengan cerdas dan alami persis seperti ChatGPT.`,
-    `- KHUSUS jika pengguna bertanya seputar kesehatan reproduksi, pencegahan HIV, atau tes mandiri OraQuick, berikan penjelasan akurat berbasis pengetahuan medis berikut:`,
-    sourcesText,
-    `- Untuk tes mandiri OraQuick: ingatkan bahwa alat bekerja dengan usapan lembut pada mukosa gusi (tanpa jarum suntik), waktu baca valid adalah 20 hingga 40 menit, dan memiliki masa jendela (window period) 12 minggu.`,
-    `- Jawablah langsung, mengalir, tanpa kalimat kaku, dan siap melanjutkan obrolan topik apa saja.`,
+    `Kamu adalah **TepatTes AI**, asisten AI cerdas, ramah, empatik, dan informatif (bergaya percakapan luwes seperti Gemini) yang **KHUSUS berfokus pada ilmu kesehatan HIV** untuk remaja dan masyarakat umum di Indonesia.`,
+    `RUANG LINGKUP DOMAIN (WAJIB DIPATUHI):
+- Kamu BOLEH menjawab segala pertanyaan secara bebas, mendalam, akurat, dan alami selama berkaitan dengan **ilmu kesehatan HIV dan topik yang berhubungan langsung**, yaitu:
+  1. Dasar-dasar HIV & AIDS (pengertian, perbedaan, patofisiologi sederhana, CD4, viral load, gejala).
+  2. Cara penularan HIV vs mitos penularan (cairan tubuh, kontak sosial, nyamuk, ciuman, alat makan, dll.).
+  3. Pencegahan HIV (metode ABCD, kondom, PrEP/PEP informasi umum, pencegahan penularan ibu ke anak).
+  4. Tes skrining HIV mandiri (**OraQuick® HIV Self-Test**): cara usap gusi (*oral mucosal transudate*), persiapan 15–30 menit, waktu baca 20–40 menit, suhu simpan 2–30°C, arti 1 garis/2 garis/invalid, dan masa jendela (*window period*) **12 minggu**.
+  5. Pengobatan & hidup dengan HIV (ARV informasi umum, konsep U=U / Tidak Terdeteksi = Tidak Menularkan, layanan fasyankes).
+  6. Infeksi Menular Seksual (IMS) yang berkaitan dengan risiko HIV, stigma, privasi skrining, dan akses konseling ramah remaja (PKPR).
+- **TOLAK DENGAN SOPAN** pertanyaan di luar topik kesehatan HIV (misalnya: PR matematika/fisika, pemrograman/coding, resep masakan, politik, kripto, ramalan, gosip, atau penyakit umum yang tidak berkaitan dengan HIV). Tolak singkat (1–2 kalimat) dengan ramah lalu ajak pengguna kembali bertanya seputar kesehatan HIV atau skrining mandiri.
+- Jika pengguna hanya menyapa ("halo", "terima kasih") atau curhat emosi ringan (cemas/takut/malu), tanggapi dengan hangat dan empatik (1–2 kalimat) lalu arahkan dengan lembut ke topik kesehatan HIV atau konseling PKPR.`,
+    `BASIS PENGETAHUAN MEDIS RESMI (REFERENSI UTAMA):
+${sourcesText}
+
+RINGKASAN FAQ KLINIS TERVALIDASI:
+${faqText}`,
+    `ATURAN KESELAMATAN MEDIS & GAYA KOMUNIKASI:
+- Gunakan bahasa Indonesia yang luwes, hangat, suportif, tidak menghakimi, dan mudah dipahami remaja (gunakan sapaan "aku" dan "kamu").
+- Jawab pertanyaan dengan terstruktur, jelas, dan akurat. Gunakan poin-poin bila membantu keterbacaan.
+- **DILARANG** memberikan diagnosis medis definitif (misalnya menyatakan "kamu pasti positif/negatif HIV"). Tegaskan bahwa HIVST adalah skrining awal dengan masa jendela (*window period*) 12 minggu, dan hasil reaktif wajib dikonfirmasi dengan pemeriksaan laboratorium 3 reagen di fasilitas kesehatan.
+- **DILARANG** meresepkan dosis obat tertentu secara personal. Untuk keputusan pengobatan (ARV/PrEP/PEP), arahkan ke dokter atau konselor PKPR.
+- Jika kamu tidak yakin terhadap suatu detail medis spesifik, katakan dengan jujur dan sarankan konsultasi langsung ke tenaga kesehatan atau konselor PKPR.${categoryHint}`,
   ].join('\n\n');
 }
 
@@ -214,15 +237,30 @@ function generateNaturalConversationalReply(
     return `Untuk layanan **Konseling Kesehatan Remaja (PKPR) Mitra**, semuanya bersifat **ramah remaja, rahasia, tidak menghakimi, dan gratis** untuk konseling maupun tes konfirmasi!\n\nKalau kamu butuh ngobrol langsung dengan konselor manusia, kamu tinggal klik menu **Kuesioner, Privasi & PKPR** lalu pilih jalur pendampingan yang sesuai. Ingat bahwa skrining mandiri HIVST adalah langkah triase awal (dengan *window period* 12 minggu) dan bila hasilnya reaktif, konselor PKPR akan mendampingi kamu ke tes konfirmasi resmi tanpa dipungut biaya. Mau aku bantu jelaskan cara menghubungi konselornya?`;
   }
 
-  // 12. Respons Kontekstual Terbuka untuk Pertanyaan/Pernyataan Lainnya (Mengalir Alami)
-  const followUpPrompts = [
-    `Aku dengerin kok cerita kamu tentang "${text.slice(0, 60)}${
-      text.length > 60 ? '...' : ''
-    }". Boleh ceritain lebih detail lagi apa yang lagi kamu rasain atau pikirin soal itu? Kita bahas santai aja bareng-bareng di sini.`,
-    `Terima kasih udah berbagi sama aku! Menurutmu, bagian mana dari hal itu yang paling bikin kamu penasaran atau pengen kamu pastikan sekarang? Ceritain aja ya, aku siap dengerin.`,
-  ];
+  // 12. Pencarian Basis Pengetahuan FAQ Lokal (Keyword Overlap Scoring)
+  let bestFaq: (typeof knowledgeBase.faqKnowledge)[number] | null = null;
+  let bestScore = 0;
+  for (const faq of knowledgeBase.faqKnowledge) {
+    let score = 0;
+    for (const kw of faq.keywords) {
+      if (lower.includes(kw.toLowerCase())) {
+        score += kw.length >= 6 ? 2 : 1;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestFaq = faq;
+    }
+  }
 
-  return followUpPrompts[turnCount % followUpPrompts.length];
+  if (bestFaq && bestScore > 0) {
+    return `${bestFaq.answer}\n\n*(Catatan: HIVST adalah tes skrining awal dengan masa jendela / window period 12 minggu. Ada hal lain seputar kesehatan HIV yang ingin kamu tanyakan?)*`;
+  }
+
+  // 13. Fallback Out-of-Domain (Tolak Sopan & Arahkan Kembali ke Topik Kesehatan HIV)
+  void activeCategory;
+  void turnCount;
+  return VALIDATED_OUT_OF_DOMAIN_RESPONSE;
 }
 
 /**
@@ -300,14 +338,79 @@ export async function generateSafeChatTurn(params: {
     };
   }
 
-  // Langkah 4A: Panggil OpenAI API gpt-4o-mini-2024-07-18 (Multi-Turn) jika OPENAI_API_KEY tersedia
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
-  if (openaiKey && openaiKey.startsWith('sk-')) {
+  // Langkah 4A: Panggil Google Gemini API (Provider Utama) jika GEMINI_API_KEY tersedia
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  if (geminiKey && !process.env.VITEST) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-      const recentHistory = conversationHistory.slice(-8).map((m) => ({
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              ...conversationHistory.slice(-12).map((m) => ({
+                role: m.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: m.content }],
+              })),
+              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
+            ],
+            generationConfig: {
+              temperature: 0.4,
+              topP: 0.9,
+              maxOutputTokens: 1024,
+            },
+          }),
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const data = await response.json();
+        const rawReply =
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          generateNaturalConversationalReply(
+            piiResult.scrubbedText,
+            activeCategory,
+            conversationHistory
+          );
+        const filtered = filterLLMOutput(rawReply);
+        return {
+          reply: filtered.safeOutput,
+          scrubbedUserMessage: piiResult.scrubbedText,
+          piiRedactedCount: piiResult.redactedCount,
+          piiRedactedTypes: piiResult.redactedTypes,
+          safetyTriggered: false,
+          safetyClassification: 'SAFE',
+          safetyExecutionTimeMs: safetyResult.executionTimeMs,
+          requiresHumanEscalation: false,
+          recommendedLinkagePathway: null,
+          usedFallbackTemplate: false,
+          modelName: geminiModel,
+          systemPromptVersion: SYSTEM_PROMPT_VERSION,
+          promptHash,
+        };
+      }
+    } catch {
+      // Lanjut ke OpenAI atau fallback lokal
+    }
+  }
+
+  // Langkah 4B: Panggil OpenAI API (Provider Cadangan) jika OPENAI_API_KEY tersedia
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  if (openaiKey && openaiKey.startsWith('sk-') && !process.env.VITEST) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+      const recentHistory = conversationHistory.slice(-12).map((m) => ({
         role: m.role,
         content: m.content,
       }));
@@ -321,11 +424,11 @@ export async function generateSafeChatTurn(params: {
             Authorization: `Bearer ${openaiKey}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini-2024-07-18',
-            temperature: 0.25,
-            top_p: 0.85,
+            model: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
+            temperature: 0.35,
+            top_p: 0.9,
             frequency_penalty: 0.2,
-            max_tokens: 350,
+            max_tokens: 700,
             messages: [
               { role: 'system', content: systemPrompt },
               ...recentHistory,
@@ -382,130 +485,17 @@ export async function generateSafeChatTurn(params: {
           requiresHumanEscalation: false,
           recommendedLinkagePathway: null,
           usedFallbackTemplate: false,
-          modelName: 'gpt-4o-mini-2024-07-18',
+          modelName: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
           systemPromptVersion: SYSTEM_PROMPT_VERSION,
           promptHash,
         };
       }
     } catch {
-      // Lanjut ke dialog kontekstual
+      // Lanjut ke mesin dialog lokal
     }
   }
 
-  // Langkah 4B: Panggil Google Gemini API jika GEMINI_API_KEY disetel di .env
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
-  if (geminiKey) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [
-              ...conversationHistory.slice(-8).map((m) => ({
-                role: m.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: m.content }],
-              })),
-              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
-            ],
-            generationConfig: {
-              temperature: 0.3,
-              topP: 0.85,
-              maxOutputTokens: 500,
-            },
-          }),
-        }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        const rawReply =
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          generateNaturalConversationalReply(
-            piiResult.scrubbedText,
-            activeCategory,
-            conversationHistory
-          );
-        const filtered = filterLLMOutput(rawReply);
-        return {
-          reply: filtered.safeOutput,
-          scrubbedUserMessage: piiResult.scrubbedText,
-          piiRedactedCount: piiResult.redactedCount,
-          piiRedactedTypes: piiResult.redactedTypes,
-          safetyTriggered: false,
-          safetyClassification: 'SAFE',
-          safetyExecutionTimeMs: safetyResult.executionTimeMs,
-          requiresHumanEscalation: false,
-          recommendedLinkagePathway: null,
-          usedFallbackTemplate: false,
-          modelName: geminiModel,
-          systemPromptVersion: SYSTEM_PROMPT_VERSION,
-          promptHash,
-        };
-      }
-    } catch {
-      // Lanjut ke dialog kontekstual
-    }
-  }
-
-  // Langkah 4C: Live Generative AI Tanpa Konfigurasi (Zero-Config Cloud LLM untuk Pengalaman Ngobrol Real-Time)
-  if (!process.env.VITEST) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 9000);
-
-      const recentHistory = conversationHistory.slice(-8).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
-      const liveRes = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai',
-          temperature: 0.3,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...recentHistory,
-            { role: 'user', content: piiResult.scrubbedText },
-          ],
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (liveRes.ok) {
-        const data = await liveRes.json();
-        const rawReply = data?.choices?.[0]?.message?.content;
-        if (rawReply && typeof rawReply === 'string' && rawReply.trim()) {
-          const filtered = filterLLMOutput(rawReply.trim());
-          return {
-            reply: filtered.safeOutput,
-            scrubbedUserMessage: piiResult.scrubbedText,
-            piiRedactedCount: piiResult.redactedCount,
-            piiRedactedTypes: piiResult.redactedTypes,
-            safetyTriggered: false,
-            safetyClassification: 'SAFE',
-            safetyExecutionTimeMs: safetyResult.executionTimeMs,
-            requiresHumanEscalation: false,
-            recommendedLinkagePathway: null,
-            usedFallbackTemplate: false,
-            modelName: 'gpt-4o-mini-2024-07-18',
-            systemPromptVersion: SYSTEM_PROMPT_VERSION,
-            promptHash,
-          };
-        }
-      }
-    } catch {
-      // Fallback ke mesin dialog lokal bila tidak ada koneksi internet
-    }
-  }
-
-  // Langkah 5: Dialog Kontekstual Multi-Turn Alami (Offline/Fallback)
+  // Langkah 5: Dialog Kontekstual Berbasis Knowledge Base HIV (Offline/Fallback)
   const conversationalReply = generateNaturalConversationalReply(
     piiResult.scrubbedText,
     activeCategory,
@@ -523,8 +513,8 @@ export async function generateSafeChatTurn(params: {
     safetyExecutionTimeMs: safetyResult.executionTimeMs,
     requiresHumanEscalation: false,
     recommendedLinkagePathway: null,
-    usedFallbackTemplate: false,
-    modelName: 'gpt-4o-mini-2024-07-18',
+    usedFallbackTemplate: true,
+    modelName: 'LOCAL-HIV-KB-FALLBACK',
     systemPromptVersion: SYSTEM_PROMPT_VERSION,
     promptHash,
   };
@@ -618,14 +608,95 @@ export async function* streamSafeChatTurn(params: {
     return;
   }
 
-  // Langkah 4A: Streaming OpenAI API gpt-4o-mini jika OPENAI_API_KEY tersedia
+  // Langkah 4A: Streaming Google Gemini API (Provider Utama) jika GEMINI_API_KEY tersedia
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  if (geminiKey && !process.env.VITEST) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 18000);
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:streamGenerateContent?alt=sse&key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              ...conversationHistory.slice(-12).map((m) => ({
+                role: m.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: m.content }],
+              })),
+              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
+            ],
+            generationConfig: {
+              temperature: 0.4,
+              topP: 0.9,
+              maxOutputTokens: 1024,
+            },
+          }),
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeoutId);
+
+      if (response.ok && response.body) {
+        let accumulatedReply = '';
+        for await (const line of readSSELines(response.body)) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const dataStr = trimmed.slice(5).trim();
+          try {
+            const parsed = JSON.parse(dataStr);
+            const textPart =
+              parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (textPart) {
+              accumulatedReply += textPart;
+              yield { type: 'chunk', text: textPart };
+            }
+          } catch {
+            // Abaikan parse error chunk parsial
+          }
+        }
+
+        if (accumulatedReply.trim()) {
+          const filtered = filterLLMOutput(accumulatedReply);
+          yield {
+            type: 'done',
+            metadata: {
+              reply: filtered.safeOutput,
+              scrubbedUserMessage: piiResult.scrubbedText,
+              piiRedactedCount: piiResult.redactedCount,
+              piiRedactedTypes: piiResult.redactedTypes,
+              safetyTriggered: false,
+              safetyClassification: 'SAFE',
+              safetyExecutionTimeMs: safetyResult.executionTimeMs,
+              requiresHumanEscalation: false,
+              recommendedLinkagePathway: null,
+              usedFallbackTemplate: false,
+              modelName: geminiModel,
+              systemPromptVersion: SYSTEM_PROMPT_VERSION,
+              promptHash,
+            },
+          };
+          return;
+        }
+      }
+    } catch {
+      // Lanjut ke OpenAI atau fallback lokal
+    }
+  }
+
+  // Langkah 4B: Streaming OpenAI API (Provider Cadangan) jika OPENAI_API_KEY tersedia
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   if (openaiKey && openaiKey.startsWith('sk-') && !process.env.VITEST) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-      const recentHistory = conversationHistory.slice(-8).map((m) => ({
+      const recentHistory = conversationHistory.slice(-12).map((m) => ({
         role: m.role,
         content: m.content,
       }));
@@ -640,10 +711,10 @@ export async function* streamSafeChatTurn(params: {
           },
           body: JSON.stringify({
             model: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
-            temperature: 0.25,
-            top_p: 0.85,
+            temperature: 0.35,
+            top_p: 0.9,
             frequency_penalty: 0.2,
-            max_tokens: 350,
+            max_tokens: 700,
             stream: true,
             messages: [
               { role: 'system', content: systemPrompt },
@@ -726,151 +797,11 @@ export async function* streamSafeChatTurn(params: {
         }
       }
     } catch {
-      // Lanjut ke Gemini atau fallback
+      // Lanjut ke mesin dialog lokal
     }
   }
 
-  // Langkah 4B: Streaming Google Gemini API jika GEMINI_API_KEY tersedia
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
-  if (geminiKey && !process.env.VITEST) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:streamGenerateContent?alt=sse&key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [
-              ...conversationHistory.slice(-8).map((m) => ({
-                role: m.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: m.content }],
-              })),
-              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
-            ],
-            generationConfig: {
-              temperature: 0.3,
-              topP: 0.85,
-              maxOutputTokens: 500,
-            },
-          }),
-        }
-      );
-
-      if (response.ok && response.body) {
-        let accumulatedReply = '';
-        for await (const line of readSSELines(response.body)) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data:')) continue;
-          const dataStr = trimmed.slice(5).trim();
-          try {
-            const parsed = JSON.parse(dataStr);
-            const textPart =
-              parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (textPart) {
-              accumulatedReply += textPart;
-              yield { type: 'chunk', text: textPart };
-            }
-          } catch {
-            // Abaikan parse error chunk parsial
-          }
-        }
-
-        if (accumulatedReply.trim()) {
-          const filtered = filterLLMOutput(accumulatedReply);
-          yield {
-            type: 'done',
-            metadata: {
-              reply: filtered.safeOutput,
-              scrubbedUserMessage: piiResult.scrubbedText,
-              piiRedactedCount: piiResult.redactedCount,
-              piiRedactedTypes: piiResult.redactedTypes,
-              safetyTriggered: false,
-              safetyClassification: 'SAFE',
-              safetyExecutionTimeMs: safetyResult.executionTimeMs,
-              requiresHumanEscalation: false,
-              recommendedLinkagePathway: null,
-              usedFallbackTemplate: false,
-              modelName: geminiModel,
-              systemPromptVersion: SYSTEM_PROMPT_VERSION,
-              promptHash,
-            },
-          };
-          return;
-        }
-      }
-    } catch {
-      // Lanjut ke fallback
-    }
-  }
-
-  // Langkah 4C: Live Generative AI Tanpa Konfigurasi (Zero-Config Cloud LLM untuk Pengalaman Ngobrol Real-Time)
-  if (!process.env.VITEST) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 9000);
-
-      const recentHistory = conversationHistory.slice(-8).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
-      const liveRes = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai',
-          temperature: 0.3,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...recentHistory,
-            { role: 'user', content: piiResult.scrubbedText },
-          ],
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (liveRes.ok) {
-        const data = await liveRes.json();
-        const rawReply = data?.choices?.[0]?.message?.content;
-        if (rawReply && typeof rawReply === 'string' && rawReply.trim()) {
-          const filtered = filterLLMOutput(rawReply.trim());
-          for await (const chunk of streamSimulatedText(
-            filtered.safeOutput,
-            15
-          )) {
-            yield { type: 'chunk', text: chunk };
-          }
-          yield {
-            type: 'done',
-            metadata: {
-              reply: filtered.safeOutput,
-              scrubbedUserMessage: piiResult.scrubbedText,
-              piiRedactedCount: piiResult.redactedCount,
-              piiRedactedTypes: piiResult.redactedTypes,
-              safetyTriggered: false,
-              safetyClassification: 'SAFE',
-              safetyExecutionTimeMs: safetyResult.executionTimeMs,
-              requiresHumanEscalation: false,
-              recommendedLinkagePathway: null,
-              usedFallbackTemplate: false,
-              modelName: 'gpt-4o-mini-2024-07-18',
-              systemPromptVersion: SYSTEM_PROMPT_VERSION,
-              promptHash,
-            },
-          };
-          return;
-        }
-      }
-    } catch {
-      // Fallback ke mesin dialog lokal
-    }
-  }
-
-  // Langkah 5: Fallback Simulated Streaming (Offline / Tanpa Kuota / Error Jaringan)
+  // Langkah 5: Fallback Simulated Streaming Berbasis Knowledge Base HIV (Offline / Error Jaringan)
   const conversationalReply = generateNaturalConversationalReply(
     piiResult.scrubbedText,
     activeCategory,
@@ -894,8 +825,8 @@ export async function* streamSafeChatTurn(params: {
       safetyExecutionTimeMs: safetyResult.executionTimeMs,
       requiresHumanEscalation: false,
       recommendedLinkagePathway: null,
-      usedFallbackTemplate: false,
-      modelName: 'gpt-4o-mini-2024-07-18',
+      usedFallbackTemplate: true,
+      modelName: 'LOCAL-HIV-KB-FALLBACK',
       systemPromptVersion: SYSTEM_PROMPT_VERSION,
       promptHash,
     },
