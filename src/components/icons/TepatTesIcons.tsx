@@ -266,3 +266,34 @@ export function IconSliders({ size = 14, className = '' }: IconProps) {
     </svg>
   );
 }
+
+/**
+ * 9. Ikon Bantuan & Dukungan Pasca-Tes (Heart Care Duotone)
+ */
+export function IconSupportHeart({ size = 18, active = false, className = '' }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 20.4C12 20.4 4 15.3 4 9.3C4 6.5 6.2 4.3 8.9 4.3C10.5 4.3 11.9 5.1 12 6.2C12.1 5.1 13.5 4.3 15.1 4.3C17.8 4.3 20 6.5 20 9.3C20 15.3 12 20.4 12 20.4Z"
+        fill={active ? 'currentColor' : 'none'}
+        fillOpacity={active ? 0.18 : 0}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 9.2V13.6M9.8 11.4H14.2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

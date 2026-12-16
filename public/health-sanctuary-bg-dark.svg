@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="bgWashDark" x1="0" y1="0" x2="1600" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#101326"/>
+      <stop offset="50%" stop-color="#121A33"/>
+      <stop offset="100%" stop-color="#0E1D2B"/>
+    </linearGradient>
+    <radialGradient id="dSky" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B66F5" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3B66F5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dMint" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2DD4A7" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#2DD4A7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dCoral" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F47296" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#F47296" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dLilac" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#9B7BFF" stop-opacity="0.19"/>
+      <stop offset="100%" stop-color="#9B7BFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#bgWashDark)"/>
+
+  <circle cx="190" cy="170" r="340" fill="url(#dSky)"/>
+  <circle cx="1410" cy="180" r="320" fill="url(#dCoral)"/>
+  <circle cx="210" cy="840" r="340" fill="url(#dMint)"/>
+  <circle cx="1400" cy="830" r="330" fill="url(#dLilac)"/>
+
+  <!-- Top-Left Medical Shield -->
+  <g opacity="0.34" transform="translate(68, 96)">
+    <path d="M96 22L30 50V104C30 156 58 201 96 218C134 201 162 156 162 104V50L96 22Z" fill="#1A284D" stroke="#6B93FF" stroke-width="2.5"/>
+    <rect x="85" y="84" width="22" height="64" rx="8" fill="#2DD4A7" fill-opacity="0.45" stroke="#5EEAD4" stroke-width="2"/>
+    <rect x="64" y="105" width="64" height="22" rx="8" fill="#2DD4A7" fill-opacity="0.45" stroke="#5EEAD4" stroke-width="2"/>
+    <circle cx="198" cy="54" r="16" fill="#FFD966" fill-opacity="0.35"/>
+  </g>
+
+  <!-- Top-Right Heart & Pulse -->
+  <g opacity="0.32" transform="translate(1310, 92)">
+    <path d="M110 184C110 184 36 136 36 82C36 56 56 36 81 36C96 36 108 44 110 55C112 44 124 36 139 36C164 36 184 56 184 82C184 136 110 184 110 184Z" fill="#361D33" stroke="#FF85A6" stroke-width="2.5"/>
+    <path d="M10 112H68L84 82L104 138L122 96L136 112H208" stroke="#7AA2FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Bottom-Left Wellness Leaves & Plus -->
+  <g opacity="0.32" transform="translate(56, 710)">
+    <path d="M42 196C42 122 96 72 168 68C164 140 116 192 42 196Z" fill="#143632" stroke="#3FD4AD" stroke-width="2.2"/>
+    <g transform="translate(176, 134) rotate(10)">
+      <circle cx="34" cy="34" r="32" fill="#1A2642" stroke="#7AA2FF" stroke-width="2"/>
+      <path d="M34 20V48M20 34H48" stroke="#7AA2FF" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Bottom-Right Immunity Ring -->
+  <g opacity="0.32" transform="translate(1315, 715)">
+    <circle cx="128" cy="126" r="78" fill="#211C3D" stroke="#A78BFA" stroke-width="2.2" stroke-dasharray="10 8"/>
+    <circle cx="128" cy="126" r="48" fill="#18223A" stroke="#6B93FF" stroke-width="2"/>
+    <path d="M128 108V144M110 126H146" stroke="#FF85A6" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>

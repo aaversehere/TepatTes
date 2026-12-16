@@ -2,23 +2,26 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
+  ExternalLink,
   Eye,
+  EyeOff,
+  HeartHandshake,
+  Info,
   Lock,
   LogOut,
-  Menu,
   Moon,
   Play,
   RotateCcw,
   Send,
   Shield,
   Sun,
-  User,
   X,
 } from 'lucide-react';
 import {
@@ -28,6 +31,7 @@ import {
   IconShieldLock,
   IconSliders,
   IconStealth,
+  IconSupportHeart,
   IconSurvey,
   IconVideoPlay,
 } from '@/components/icons/TepatTesIcons';
@@ -62,7 +66,7 @@ function renderFormattedChatText(rawText: string): React.ReactNode {
   ));
 }
 
-type AppTab = 'KUESIONER' | 'VIDEO' | 'CHATBOT' | 'MODUL';
+type AppTab = 'KUESIONER' | 'VIDEO' | 'MODUL' | 'CHATBOT' | 'BANTUAN';
 
 /**
  * Logo TepatTes — Adaptif | Aman | Mandiri
@@ -582,6 +586,147 @@ const modulesData: ModuleItem[] = [
   },
 ];
 
+// Kuis Pemahaman Formatif (5 Soal Non-Menghakimi Sesuai Pedoman WHO & Kemenkes)
+interface FormativeQuizQuestion {
+  id: string;
+  question: string;
+  relatedModuleId: string;
+  options: Array<{
+    letter: 'A' | 'B' | 'C';
+    text: string;
+    isCorrect: boolean;
+  }>;
+  explanation: string;
+}
+
+const formativeQuizQuestions: FormativeQuizQuestion[] = [
+  {
+    id: 'QZ-1',
+    question:
+      'Jika pada alat skrining mandiri OraQuick® muncul 2 garis (satu di C dan satu di T, walau garis T terlihat samar), apa artinya?',
+    relatedModuleId: 'MOD-03',
+    options: [
+      {
+        letter: 'A',
+        text: 'Berarti sudah pasti divonis diagnosis positif HIV permanen saat itu juga.',
+        isCorrect: false,
+      },
+      {
+        letter: 'B',
+        text: 'Hasil skrining awal Reaktif — belum merupakan diagnosis akhir, sehingga perlu tes konfirmasi di Puskesmas/klinik.',
+        isCorrect: true,
+      },
+      {
+        letter: 'C',
+        text: 'Alat rusak karena garis T samar, jadi tidak perlu diperhatikan.',
+        isCorrect: false,
+      },
+    ],
+    explanation:
+      'Sesuai pedoman WHO & Kemenkes RI, hasil 2 garis (C dan T, meskipun T tipis/samar) adalah hasil skrining awal Reaktif. Ini belum diagnosis akhir—kamu hanya perlu melanjutkan tes konfirmasi resmi di Puskesmas/PKPR atau klinik.',
+  },
+  {
+    id: 'QZ-2',
+    question:
+      'Apa yang harus dilakukan jika setelah 20–40 menit TIDAK ada garis sama sekali pada huruf C (Kontrol)?',
+    relatedModuleId: 'MOD-03',
+    options: [
+      {
+        letter: 'A',
+        text: 'Hasil dinyatakan Invalid (tidak sah) dan skrining perlu diulang dengan kit baru.',
+        isCorrect: true,
+      },
+      {
+        letter: 'B',
+        text: 'Berarti hasilnya negatif dan bebas dari HIV.',
+        isCorrect: false,
+      },
+      {
+        letter: 'C',
+        text: 'Menunggu sampai besok pagi siapa tahu garisnya muncul.',
+        isCorrect: false,
+      },
+    ],
+    explanation:
+      'Garis C (Control) adalah penanda bahwa cairan reagen bekerja dengan benar. Tanpa garis di C (walaupun ada atau tidak ada garis di T), hasilnya tidak dapat dibaca (Invalid) dan perlu kit baru. Hasil juga tidak boleh dibaca lewat dari 40 menit.',
+  },
+  {
+    id: 'QZ-3',
+    question:
+      'Mengapa konsep "masa jendela" (window period) hingga 12 minggu penting dipahami saat memakai OraQuick®?',
+    relatedModuleId: 'MOD-03',
+    options: [
+      {
+        letter: 'A',
+        text: 'Karena alat tes hanya boleh disimpan di kamar selama 12 minggu.',
+        isCorrect: false,
+      },
+      {
+        letter: 'B',
+        text: 'Karena tubuh membutuhkan waktu hingga 12 minggu sejak paparan terakhir untuk membentuk antibodi yang cukup agar terdeteksi.',
+        isCorrect: true,
+      },
+      {
+        letter: 'C',
+        text: 'Karena hasil tes baru keluar setelah ditunggu selama 12 minggu.',
+        isCorrect: false,
+      },
+    ],
+    explanation:
+      'OraQuick® mendeteksi antibodi pada cairan mukosa gusi. Bila seseorang baru saja mengalami paparan berisiko dalam 12 minggu terakhir, antibodi mungkin belum cukup tinggi sehingga tes perlu diulang setelah melewati masa 12 minggu.',
+  },
+  {
+    id: 'QZ-4',
+    question:
+      'Persiapan mana yang WAJIB dipatuhi sebelum mengusapkan bantalan OraQuick® ke gusi?',
+    relatedModuleId: 'MOD-02',
+    options: [
+      {
+        letter: 'A',
+        text: 'Berkumur dengan obat kumur antiseptik tepat 1 menit sebelum tes agar mulut bersih.',
+        isCorrect: false,
+      },
+      {
+        letter: 'B',
+        text: 'Tidak makan, minum, merokok, sikat gigi, atau memakai obat kumur minimal 15–30 menit sebelum tes.',
+        isCorrect: true,
+      },
+      {
+        letter: 'C',
+        text: 'Mengusap gusi berkali-kali sekeras mungkin sampai berdarah.',
+        isCorrect: false,
+      },
+    ],
+    explanation:
+      'Makanan, minuman, pasta gigi, atau obat kumur dapat mengganggu pembacaan cairan mukosa gusi. Cukup puasa makan/minum 15–30 menit (dan tunda 30 menit setelah produk pembersih mulut), lalu usap lembut 1 kali di gusi atas dan 1 kali di gusi bawah.',
+  },
+  {
+    id: 'QZ-5',
+    question:
+      'Bagaimana prinsip hak privasi dan sifat pelaksanaan tes HIV bagi remaja menurut pedoman kesehatan?',
+    relatedModuleId: 'MOD-04',
+    options: [
+      {
+        letter: 'A',
+        text: 'Bersifat sukarela (tanpa paksaan), rahasia, dan didukung layanan ramah remaja seperti PKPR Puskesmas.',
+        isCorrect: true,
+      },
+      {
+        letter: 'B',
+        text: 'Hasilnya boleh disebarkan ke teman sekolah tanpa izin.',
+        isCorrect: false,
+      },
+      {
+        letter: 'C',
+        text: 'Harus selalu dihakimi terlebih dahulu sebelum boleh berkonsultasi.',
+        isCorrect: false,
+      },
+    ],
+    explanation:
+      'Tes HIV selalu menjunjung prinsip 5C (Consent, Confidentiality, Counseling, Correct test results, Connection to care). Kamu berhak belajar dan memeriksa kesehatan dengan tenang, sukarela, dan tanpa dihakimi.',
+  },
+];
+
 // Tipe & Definisi Konstruk Kuesioner Penelitian Resmi (Azzam, 2026)
 type ConstructCode = 'PT' | 'SE' | 'INT' | 'HS';
 
@@ -836,9 +981,44 @@ export default function SenyapWebApp() {
     [completedVideosMap]
   );
 
-  // Modul State
+  // Modul, Kuis Formatif & Privasi Modal State
   const [selectedModule, setSelectedModule] = useState<ModuleItem | null>(null);
   const [completedModules, setCompletedModules] = useState<Record<string, boolean>>({});
+  const [learningMode, setLearningMode] = useState<'BACAAN' | 'KUIS'>('BACAAN');
+  const [moduleCategoryFilter, setModuleCategoryFilter] = useState<string>('ALL');
+  const [quizIndex, setQuizIndex] = useState<number>(0);
+  const [quizSelections, setQuizSelections] = useState<Record<string, 'A' | 'B' | 'C'>>({});
+  const [quizCompleted, setQuizCompleted] = useState<boolean>(false);
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState<boolean>(false);
+  const [showAuthPassword, setShowAuthPassword] = useState<boolean>(false);
+  const [companionScriptCopied, setCompanionScriptCopied] = useState<boolean>(false);
+
+  // Sinkronisasi Judul Tab Browser saat Mode Samaran Aktif
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = isStealthMode
+      ? 'Catatan Pembelajaran Siswa — Bab 7 Sistem Imun'
+      : 'TepatTes · Adaptif, Aman & Mandiri';
+  }, [isStealthMode]);
+
+  const quizScoreCount = useMemo(() => {
+    return formativeQuizQuestions.reduce((acc, q) => {
+      const picked = quizSelections[q.id];
+      const correctOpt = q.options.find((o) => o.isCorrect);
+      return picked && correctOpt && picked === correctOpt.letter ? acc + 1 : acc;
+    }, 0);
+  }, [quizSelections]);
+
+  const handleCopyCompanionMessage = () => {
+    const scriptText =
+      'Hai, aku mau ke Puskesmas/klinik ramah remaja (PKPR) untuk cek kesehatan rutin dan pengen ada teman yang bisa aku percaya buat nemenin. Kamu luang nggak dalam waktu dekat? Makasih banyak ya sebelumnya.';
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(scriptText);
+      setCompanionScriptCopied(true);
+      showToast('Pesan minta ditemani berhasil disalin!');
+      setTimeout(() => setCompanionScriptCopied(false), 3200);
+    }
+  };
 
   // Inisialisasi Tema & Sesi dari LocalStorage
   useEffect(() => {
@@ -1536,75 +1716,93 @@ export default function SenyapWebApp() {
   }, [messages]);
 
   // =========================================================================
-  // 1. TAMPILAN JIKA PENGGUNA BELUM LOGIN (Halaman SignUp & SignIn)
+  // 1. TAMPILAN JIKA PENGGUNA BELUM LOGIN (Full-Screen Centered Sanctuary Auth)
   // =========================================================================
   if (!isAuthenticated) {
     return (
-      <div className="auth-wrapper">
-        {/* Toggle Tema di Pojok Atas */}
-        <div style={{ position: 'fixed', top: 20, right: 20, zIndex: 10 }}>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="theme-toggle-btn"
-            title="Ganti Tema Terang/Gelap"
-          >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            <span>{theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}</span>
-          </button>
-        </div>
+      <div className="auth-sanctuary">
+        {/* Topbar Ringan di Layar Penuh */}
+        <header className="auth-topbar">
+          <div className="auth-topbar-kicker">
+            <span className="auth-topbar-dot" />
+            <span>TepatTes · Ruang Edukasi & Skrining Mandiri Remaja</span>
+          </div>
 
-        <div className="auth-container">
-          {/* Kolom Samping Kiri: Logo & Identitas Brand */}
-          <div className="auth-brand-side">
-            <div className="auth-brand-header">
-              <div className="auth-brand-logo-wrap">
-                <TepatTesLogo size={154} className="auth-brand-logo-img" />
-              </div>
-              <div className="auth-brand-text">
-                <h1 className="auth-brand-title">TepatTes</h1>
-                <div className="auth-brand-badge">
-                  Adaptif · Aman · Mandiri
-                </div>
-                <p className="auth-brand-desc">
-                  Skrining Mandiri & Intervensi Adaptif Berbasis Perlindungan Privasi
-                </p>
-                <div className="auth-trust-chips">
-                  <span className="auth-trust-chip" style={{ background: '#a7f3d0' }}>
-                    <IconShieldLock size={13} />
-                    <span>Tanpa Nama Asli</span>
-                  </span>
-                  <span className="auth-trust-chip" style={{ background: '#fef08a' }}>
-                    <Lock size={12} />
-                    <span>AES-256</span>
-                  </span>
-                  <span className="auth-trust-chip" style={{ background: '#fecdd3' }}>
-                    <IconStealth size={12} />
-                    <span>Samaran 1-Klik</span>
-                  </span>
-                </div>
-              </div>
+          <div className="auth-topbar-actions">
+            <button
+              type="button"
+              onClick={() => setIsPrivacyModalOpen(true)}
+              className="privacy-quick-btn"
+            >
+              <Shield size={14} />
+              <span>Privasi Singkat</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsStealthMode(true)}
+              className="disguise-pill-btn"
+              title="Sembunyikan layar ke catatan pelajaran Biologi"
+            >
+              <IconStealth size={14} />
+              <span>Sembunyikan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="theme-toggle-btn"
+              title="Ganti Tema Terang/Gelap"
+            >
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              <span className="hide-on-mobile">{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Panggung Tengah: Logo Terpusat + Kartu Autentikasi Bersih */}
+        <div className="auth-stage">
+          <div className="auth-hero-center">
+            <div className="auth-logo-crest">
+              <TepatTesLogo size={68} />
+            </div>
+
+            <div className="auth-eyebrow-pill">
+              <span>Adaptif · Aman · Mandiri</span>
+            </div>
+
+            <h1 className="auth-hero-title">
+              Belajar tes HIV mandiri.{' '}
+              <span className="auth-hero-highlight">Tanpa dihakimi.</span>
+            </h1>
+
+            <p className="auth-hero-subtitle">
+              Ruang privat berbahasa Indonesia dengan ID samaran otomatis, pendamping AI adaptif, dan panduan langkah demi langkah.
+            </p>
+
+            <div className="auth-trust-row">
+              <span className="auth-trust-pill" style={{ background: 'var(--mint-pop)', color: '#073b2a' }}>
+                <IconShieldLock size={14} />
+                <span>Tanpa Nama Asli</span>
+              </span>
+              <span className="auth-trust-pill" style={{ background: 'var(--lemon-pop)', color: '#2b1d02' }}>
+                <Lock size={13} />
+                <span>Enkripsi AES-256</span>
+              </span>
+              <span className="auth-trust-pill" style={{ background: 'var(--lilac-pop)', color: '#291563' }}>
+                <BookOpen size={13} />
+                <span>Rujukan WHO & Kemenkes</span>
+              </span>
             </div>
           </div>
 
-          {/* Kartu Form Masuk / Daftar */}
-          <div className="panel" style={{ padding: '28px 24px' }}>
-            {/* Pilihan Tab Masuk / Daftar */}
+          {/* Kartu Autentikasi Utama */}
+          <div className="auth-card">
+            {/* Segmented Switch: Buat ID Baru vs Sudah Punya ID */}
             <div
               className="segmented"
               style={{ width: '100%', marginBottom: 20, display: 'flex' }}
             >
-              <button
-                type="button"
-                style={{ flex: 1 }}
-                aria-pressed={authTab === 'LOGIN'}
-                onClick={() => {
-                  setAuthTab('LOGIN');
-                  setAuthError(null);
-                }}
-              >
-                Masuk Akun
-              </button>
               <button
                 type="button"
                 style={{ flex: 1 }}
@@ -1614,30 +1812,122 @@ export default function SenyapWebApp() {
                   setAuthError(null);
                 }}
               >
-                Daftar Akun Baru
+                Buat ID Anonim
+              </button>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                aria-pressed={authTab === 'LOGIN'}
+                onClick={() => {
+                  setAuthTab('LOGIN');
+                  setAuthError(null);
+                }}
+              >
+                Sudah Punya ID
               </button>
             </div>
 
             {authError && (
               <div
                 style={{
-                  padding: '10px 14px',
+                  padding: '11px 14px',
                   borderRadius: 'var(--radius-control)',
                   background: 'var(--pill-negative-bg)',
                   color: 'var(--pill-negative-ink)',
                   fontSize: 13,
-                  fontWeight: 600,
+                  fontWeight: 700,
                   marginBottom: 16,
-                  border: '1px solid var(--pill-negative-border)',
+                  border: '1.5px solid var(--pill-negative-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
                 }}
               >
-                {authError}
+                <AlertCircle size={15} />
+                <span>{authError}</span>
               </div>
             )}
 
-            {/* Form Pendaftaran dengan Username Acak Otomatis */}
             {authTab === 'SIGNUP' ? (
               <form onSubmit={handleSignUpSubmit} style={{ display: 'grid', gap: 16 }}>
+                {/* Tiket ID Samaran Otomatis */}
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 8,
+                      gap: 8,
+                    }}
+                  >
+                    <label
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 800,
+                        color: 'var(--text)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Lock size={14} color="var(--accent)" />
+                      <span>ID Samaran Otomatis Kamu</span>
+                    </label>
+                    <span className="pill pos" style={{ height: 22, fontSize: 11 }}>
+                      100% Anonim
+                    </span>
+                  </div>
+
+                  <div className="auth-id-ticket">
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
+                        Simpan kode ini untuk masuk kembali:
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 21,
+                          fontWeight: 800,
+                          color: 'var(--text)',
+                          fontFamily: 'var(--font-code)',
+                          letterSpacing: '0.02em',
+                        }}
+                      >
+                        {randomUsername || 'Membuat ID...'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={handleCopyUsername}
+                        className="btn"
+                        style={{ height: 34, padding: '0 12px', fontSize: 12 }}
+                        title="Salin ID samaran"
+                      >
+                        {isCopied ? (
+                          <Check size={14} color="var(--positive)" />
+                        ) : (
+                          <Copy size={14} />
+                        )}
+                        <span>{isCopied ? 'Tersalin' : 'Salin ID'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleRegenerateUsername}
+                        className="btn"
+                        style={{ height: 34, padding: '0 11px', fontSize: 12 }}
+                        title="Buat kombinasi ID samaran baru"
+                      >
+                        <RotateCcw size={14} />
+                        <span>Acak</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pilihan Alokasi Klaster Penelitian */}
                 <div>
                   <div
                     style={{
@@ -1647,162 +1937,28 @@ export default function SenyapWebApp() {
                       marginBottom: 8,
                     }}
                   >
-                    <label
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: 'var(--text)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <Lock size={14} color="var(--accent)" />
-                      <span>Username Acak Otomatis</span>
-                    </label>
-                    <span className="pill teal" style={{ height: 20, fontSize: 11 }}>
-                      100% Rahasia & Anonim
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
+                      Kelompok Program Penelitian
                     </span>
-                  </div>
-
-                  {/* Card Display Username Acak (Neo-Tactile Pass Card) */}
-                  <div
-                    style={{
-                      padding: '14px 16px',
-                      borderRadius: 'var(--radius-inner)',
-                      background: 'var(--accent-soft)',
-                      border: '2px solid var(--border)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                      boxShadow: '3px 3px 0px var(--shadow-color)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
-                        ID Pengguna Anda:
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 19,
-                          fontWeight: 800,
-                          color: 'var(--text)',
-                          fontFamily: 'var(--font-code)',
-                          letterSpacing: '0.02em',
-                        }}
-                      >
-                        {randomUsername || 'Membuat username...'}
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <button
-                        type="button"
-                        onClick={handleCopyUsername}
-                        className="btn"
-                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
-                        title="Salin username acak"
-                      >
-                        {isCopied ? (
-                          <Check size={13} color="var(--positive)" />
-                        ) : (
-                          <Copy size={13} />
-                        )}
-                        <span>{isCopied ? 'Tersalin!' : 'Salin'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleRegenerateUsername}
-                        className="btn"
-                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
-                        title="Ganti kombinasi username acak lainnya"
-                      >
-                        <RotateCcw size={13} />
-                        <span>Acak Ulang</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bagian Pilihan Klaster Penelitian */}
-                <div
-                  style={{
-                    padding: '14px',
-                    borderRadius: 'var(--radius-inner)',
-                    background: 'var(--raised)',
-                    border: '1px solid var(--border)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: 'var(--text)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <span>Alokasi Klaster Penelitian</span>
-                    </label>
                     <span
                       style={{
                         fontSize: 11,
                         fontFamily: 'var(--font-code)',
                         color: 'var(--muted)',
-                        fontWeight: 600,
+                        fontWeight: 700,
                       }}
                     >
-                      Kohort N=130
+                      Kohort N = 130
                     </span>
                   </div>
 
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                      gap: 8,
-                    }}
-                  >
-                    {/* Opsi 1: Kelompok Intervensi */}
+                  <div className="auth-cluster-grid">
                     <button
                       type="button"
                       onClick={() => setSelectedCluster('INTERVENTION')}
-                      style={{
-                        padding: '12px',
-                        borderRadius: '11px',
-                        border:
-                          selectedCluster === 'INTERVENTION'
-                            ? '2px solid #0f172a'
-                            : '1.5px solid var(--border)',
-                        background:
-                          selectedCluster === 'INTERVENTION'
-                            ? '#fef08a'
-                            : 'var(--surface)',
-                        boxShadow:
-                          selectedCluster === 'INTERVENTION'
-                            ? '3px 3px 0px #0f172a'
-                            : '1.5px 1.5px 0px var(--shadow-color)',
-                        color: selectedCluster === 'INTERVENTION' ? '#0f172a' : 'var(--text)',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        transition: 'all 0.14s ease',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 5,
-                      }}
+                      className={`auth-cluster-card ${
+                        selectedCluster === 'INTERVENTION' ? 'active' : ''
+                      }`}
                     >
                       <div
                         style={{
@@ -1810,65 +1966,27 @@ export default function SenyapWebApp() {
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           width: '100%',
+                          gap: 6,
                         }}
                       >
                         <span style={{ fontWeight: 800, fontSize: 13 }}>
-                          Kelompok Intervensi
+                          Intervensi Adaptif
                         </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontFamily: 'var(--font-code)',
-                            fontWeight: 800,
-                            padding: '1px 6px',
-                            borderRadius: 6,
-                            background: '#a7f3d0',
-                            color: '#0f172a',
-                            border: '1px solid #0f172a',
-                          }}
-                        >
+                        <span className="pill teal" style={{ height: 20, fontSize: 10.5, padding: '0 8px' }}>
                           X = 1
                         </span>
                       </div>
-                      <span
-                        style={{
-                          fontSize: 11.5,
-                          color: selectedCluster === 'INTERVENTION' ? '#334155' : 'var(--muted)',
-                          fontWeight: 600,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        Akses Penuh: Video Edukasi, Sistem JITAI (DP1–DP3), Chatbot AI & Modul
+                      <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
+                        Video 28 Episode, JITAI (DP1–DP3), Kuis, Chatbot AI & Bantuan
                       </span>
                     </button>
 
-                    {/* Opsi 2: Kelompok Kontrol */}
                     <button
                       type="button"
                       onClick={() => setSelectedCluster('CONTROL')}
-                      style={{
-                        padding: '12px',
-                        borderRadius: '11px',
-                        border:
-                          selectedCluster === 'CONTROL'
-                            ? '2px solid #0f172a'
-                            : '1.5px solid var(--border)',
-                        background:
-                          selectedCluster === 'CONTROL'
-                            ? '#fef08a'
-                            : 'var(--surface)',
-                        boxShadow:
-                          selectedCluster === 'CONTROL'
-                            ? '3px 3px 0px #0f172a'
-                            : '1.5px 1.5px 0px var(--shadow-color)',
-                        color: selectedCluster === 'CONTROL' ? '#0f172a' : 'var(--text)',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        transition: 'all 0.14s ease',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 5,
-                      }}
+                      className={`auth-cluster-card ${
+                        selectedCluster === 'CONTROL' ? 'active' : ''
+                      }`}
                     >
                       <div
                         style={{
@@ -1876,57 +1994,61 @@ export default function SenyapWebApp() {
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           width: '100%',
+                          gap: 6,
                         }}
                       >
                         <span style={{ fontWeight: 800, fontSize: 13 }}>
                           Kelompok Kontrol
                         </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontFamily: 'var(--font-code)',
-                            fontWeight: 800,
-                            padding: '1px 6px',
-                            borderRadius: 6,
-                            background: '#e2e8f0',
-                            color: '#0f172a',
-                            border: '1px solid #0f172a',
-                          }}
-                        >
+                        <span className="pill slate" style={{ height: 20, fontSize: 10.5, padding: '0 8px' }}>
                           X = 0
                         </span>
                       </div>
-                      <span
-                        style={{
-                          fontSize: 11.5,
-                          color: selectedCluster === 'CONTROL' ? '#334155' : 'var(--muted)',
-                          fontWeight: 600,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        Konsultasi Chatbot AI, Kuesioner & Modul (Tanpa Video Edukasi)
+                      <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
+                        Kuesioner, Modul & Kuis, Chatbot AI & Bantuan (Tanpa Video)
                       </span>
                     </button>
                   </div>
                 </div>
 
+                {/* Baris Kata Sandi dengan Toggle Lihat */}
                 <div className="auth-password-row">
                   <div>
-                    <label
+                    <div
                       style={{
-                        display: 'block',
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: 'var(--muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
                         marginBottom: 6,
                       }}
                     >
-                      Buat Kata Sandi Anda
-                    </label>
+                      <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
+                        Buat Kata Sandi
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowAuthPassword((p) => !p)}
+                        style={{
+                          background: 'none',
+                          border: 0,
+                          padding: 0,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          color: 'var(--accent-text)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        {showAuthPassword ? <EyeOff size={12} /> : <Eye size={12} />}
+                        <span>{showAuthPassword ? 'Tutup' : 'Lihat'}</span>
+                      </button>
+                    </div>
                     <input
-                      type="password"
+                      type={showAuthPassword ? 'text' : 'password'}
                       className="input-field"
-                      placeholder="Minimal 4 karakter (buat sendiri)"
+                      placeholder="Minimal 4 karakter"
                       value={signupPassword}
                       onChange={(e) => setSignupPassword(e.target.value)}
                       autoComplete="new-password"
@@ -1938,8 +2060,8 @@ export default function SenyapWebApp() {
                     <label
                       style={{
                         display: 'block',
-                        fontSize: 13,
-                        fontWeight: 600,
+                        fontSize: 12.5,
+                        fontWeight: 700,
                         color: 'var(--muted)',
                         marginBottom: 6,
                       }}
@@ -1947,9 +2069,9 @@ export default function SenyapWebApp() {
                       Ulangi Kata Sandi
                     </label>
                     <input
-                      type="password"
+                      type={showAuthPassword ? 'text' : 'password'}
                       className="input-field"
-                      placeholder="Ketik ulang kata sandi Anda"
+                      placeholder="Ketik ulang sandi"
                       value={signupConfirmPassword}
                       onChange={(e) => setSignupConfirmPassword(e.target.value)}
                       autoComplete="new-password"
@@ -1961,57 +2083,76 @@ export default function SenyapWebApp() {
                 <button
                   type="submit"
                   className="btn primary"
-                  style={{ height: 44, fontSize: 14.5, marginTop: 4 }}
+                  style={{ height: 46, fontSize: 15, marginTop: 4, width: '100%' }}
                 >
                   <IconShieldLock size={17} />
-                  <span>Masuk dengan ID Privat Ini</span>
+                  <span>Mulai dengan ID Anonim Ini</span>
                 </button>
               </form>
             ) : (
-              /* Form Masuk Akun */
               <form onSubmit={handleLoginSubmit} style={{ display: 'grid', gap: 16 }}>
                 <div>
                   <label
                     style={{
                       display: 'block',
                       fontSize: 13,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       color: 'var(--muted)',
                       marginBottom: 6,
                     }}
                   >
-                    Nama Pengguna Acak Anda
+                    ID Akun Anonim Kamu
                   </label>
                   <input
                     type="text"
                     className="input-field"
-                    placeholder="Contoh: Sahabat-4829 atau ID Anda"
+                    placeholder="Contoh: Sahabat-4829 atau ID-REMAJA-001"
                     value={loginUsername}
                     onChange={(e) => setLoginUsername(e.target.value)}
                     autoComplete="username"
                     required
                   />
-                  <p style={{ margin: '4px 0 0', fontSize: 11.5, color: 'var(--faint)' }}>
-                    Gunakan nama acak yang Anda dapatkan saat mendaftar.
+                  <p style={{ margin: '5px 0 0', fontSize: 11.5, color: 'var(--faint)' }}>
+                    Masukkan kode samaran yang kamu simpan saat mendaftar pertama kali.
                   </p>
                 </div>
 
                 <div>
-                  <label
+                  <div
                     style={{
-                      display: 'block',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
                       marginBottom: 6,
                     }}
                   >
-                    Kata Sandi
-                  </label>
+                    <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+                      Kata Sandi
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowAuthPassword((p) => !p)}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--accent-text)',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {showAuthPassword ? <EyeOff size={13} /> : <Eye size={13} />}
+                      <span>{showAuthPassword ? 'Sembunyikan' : 'Lihat'}</span>
+                    </button>
+                  </div>
                   <input
-                    type="password"
+                    type={showAuthPassword ? 'text' : 'password'}
                     className="input-field"
-                    placeholder="Masukkan kata sandi yang Anda buat"
+                    placeholder="Masukkan kata sandi akunmu"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     autoComplete="current-password"
@@ -2022,39 +2163,141 @@ export default function SenyapWebApp() {
                 <button
                   type="submit"
                   className="btn primary"
-                  style={{ height: 44, fontSize: 15, marginTop: 4 }}
+                  style={{ height: 46, fontSize: 15, marginTop: 4, width: '100%' }}
                 >
-                  <span>Masuk ke Aplikasi</span>
+                  <span>Masuk ke Ruang Belajar</span>
+                  <ChevronRight size={16} />
                 </button>
               </form>
             )}
-
-            <div
-              style={{
-                marginTop: 20,
-                paddingTop: 16,
-                borderTop: '1px solid var(--rule)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-                alignItems: 'center',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 12,
-                  color: 'var(--faint)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Lock size={12} />
-                <span>Privasi Anda terlindungi & data dienkripsi (UU PDP No. 27/2022)</span>
-              </span>
-            </div>
           </div>
         </div>
+
+        {/* Catatan Etika & Privasi Bawah */}
+        <footer className="auth-footer-note">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <Lock size={12} />
+            <span>Perlindungan Privasi UU PDP No. 27/2022 · Boleh berhenti kapan saja</span>
+          </span>
+        </footer>
+
+        {/* Modal Privasi Singkat (Juga Dapat Dibuka dari Halaman Login) */}
+        {isPrivacyModalOpen && (
+          <div
+            className="module-modal-overlay"
+            onClick={() => setIsPrivacyModalOpen(false)}
+          >
+            <div
+              className="module-modal-content"
+              style={{ maxWidth: 560 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                style={{
+                  padding: '18px 24px',
+                  borderBottom: '1.5px solid var(--line-soft)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  background: 'var(--raised)',
+                }}
+              >
+                <div>
+                  <span className="eyebrow-label" style={{ marginBottom: 4 }}>
+                    Privasi Tanpa Jargon
+                  </span>
+                  <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
+                    Bagaimana privasimu dijaga di TepatTes?
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPrivacyModalOpen(false)}
+                  className="circle-icon-btn"
+                  aria-label="Tutup"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div style={{ padding: '22px 24px', display: 'grid', gap: 14, overflowY: 'auto' }}>
+                <div className="panel tint-teal" style={{ padding: '14px 16px', boxShadow: 'none' }}>
+                  <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
+                    1. Tanpa Nama Asli, Nomor HP, atau NISN
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+                    Kamu hanya memakai kode samaran acak (seperti <code>Sahabat-4829</code>). Sistem juga menyaring otomatis bila kamu tidak sengaja mengetik identitas pribadi di ruang konsultasi.
+                  </p>
+                </div>
+                <div className="panel tint-amber" style={{ padding: '14px 16px', boxShadow: 'none' }}>
+                  <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
+                    2. Tombol Darurat &ldquo;Sembunyikan&rdquo; 1-Klik
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+                    Jika ada orang lain mendekat saat kamu memakai HP/laptop bersama, klik <strong>Sembunyikan</strong> di kanan atas untuk mengubah layar & judul tab menjadi catatan pelajaran Biologi SMA. Catatan: fitur ini menyamarkan layar aktif, namun tidak menghapus riwayat browser perangkatmu.
+                  </p>
+                </div>
+                <div className="panel tint-cobalt" style={{ padding: '14px 16px', boxShadow: 'none' }}>
+                  <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
+                    3. Sukarela & Bukan Pengganti Diagnosis Dokter
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+                    Seluruh materi mengacu pada pedoman resmi WHO & Kemenkes RI untuk edukasi skrining mandiri HIVST. Hasil skrining reaktif selalu membutuhkan tes konfirmasi di Puskesmas/PKPR atau rumah sakit.
+                  </p>
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: '14px 24px',
+                  borderTop: '1.5px solid var(--line-soft)',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  background: 'var(--raised)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsPrivacyModalOpen(false)}
+                  className="btn primary"
+                >
+                  Mengerti, Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mode Samaran dari Halaman Login */}
+        {isStealthMode && (
+          <div className="stealth-overlay" role="dialog" aria-modal="true" aria-label="Catatan Pembelajaran Siswa">
+            <div className="stealth-inner">
+              <div className="stealth-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <BookOpen size={20} color="var(--accent)" />
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 800 }}>Catatan Pembelajaran Siswa</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>Biologi Kelas XI · Bab 7: Sistem Imun Manusia</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setIsStealthMode(false)}
+                  style={{ height: 36, padding: '0 14px', fontSize: 12.5 }}
+                >
+                  <span>Kembali</span>
+                </button>
+              </div>
+              <div className="panel" style={{ marginBottom: 16 }}>
+                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px' }}>
+                  Imunitas Bawaan & Imunitas Adaptif
+                </h3>
+                <p style={{ fontSize: 14, lineHeight: 1.65, margin: 0, color: 'var(--muted)' }}>
+                  Pertahanan tubuh manusia terbagi atas pertahanan nonspesifik (kulit, membran mukosa, fagosit) dan pertahanan spesifik yang diperantarai oleh limfosit T serta limfosit B penghasil antibodi spesifik terhadap antigen patogen.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Toast Notification */}
         {toastMessage && (
@@ -2064,21 +2307,21 @@ export default function SenyapWebApp() {
               position: 'fixed',
               bottom: 24,
               right: 24,
-              zIndex: 50,
-              background: '#fef08a',
-              color: '#0f172a',
-              padding: '10px 16px',
-              borderRadius: 12,
-              border: '2px solid #0f172a',
+              zIndex: 80,
+              background: 'var(--surface)',
+              color: 'var(--text)',
+              padding: '11px 18px',
+              borderRadius: 999,
+              border: '2px solid var(--border)',
               fontSize: 13,
               fontWeight: 800,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              boxShadow: '4px 4px 0px #0f172a',
+              boxShadow: 'var(--shadow-float)',
             }}
           >
-            <Check size={16} color="#059669" />
+            <Check size={16} color="var(--positive)" />
             <span>{toastMessage}</span>
           </div>
         )}
@@ -2087,396 +2330,123 @@ export default function SenyapWebApp() {
   }
 
   // =========================================================================
-  // 2. TAMPILAN UTAMA PENGGUNA SETELAH LOGIN
-  // Alur: Kuesioner -> Video Edukasi -> Chatbot -> Modul
+  // 2. TAMPILAN UTAMA PENGGUNA SETELAH LOGIN (Tanpa Sidebar + Floating Capsule)
   // =========================================================================
   return (
-    <div className="framed-app">
-      {/* SIDEBAR NAVIGASI */}
-      <aside className={`framed-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
-        <div className="sidebar-brand">
-          <TepatTesLogo size={32} />
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--text)' }}>
-              TepatTes
-            </div>
-            <div style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>
-              Adaptif · Aman · Mandiri
-            </div>
-          </div>
-          {mobileMenuOpen && (
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="btn"
-              style={{ marginLeft: 'auto', padding: 6, height: 32 }}
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
-        {/* Menu Navigasi Alur Utama */}
-        <div className="sidebar-group-label">Alur Program</div>
-
-        <button
-          type="button"
-          aria-current={activeTab === 'KUESIONER' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('KUESIONER');
-            setMobileMenuOpen(false);
-          }}
-          className="nav-item"
-        >
-          <span className="nav-item-left">
-            <IconSurvey active={activeTab === 'KUESIONER'} />
-            <span>Kuesioner</span>
-          </span>
-          {questionnaireSubmitted && (
-            <span
-              className="pill pos"
-              style={{ height: 20, fontSize: 10.5, padding: '0 7px' }}
-            >
-              Selesai
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          aria-current={activeTab === 'VIDEO' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('VIDEO');
-            setMobileMenuOpen(false);
-          }}
-          className="nav-item"
-        >
-          <span className="nav-item-left">
-            <IconVideoPlay active={activeTab === 'VIDEO'} />
-            <span>Video Edukasi</span>
-          </span>
-          {currentUser.groupAllocation === 'CONTROL' ? (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                fontSize: 10.5,
-                color: 'var(--faint)',
-                fontWeight: 700,
-              }}
-              title="Video Edukasi tidak tersedia untuk Kelompok Kontrol"
-            >
-              <Lock size={11} />
-              <span>Terkunci</span>
-            </span>
-          ) : (
-            <span
-              style={{
-                fontSize: 11,
-                fontFamily: 'var(--font-code)',
-                color:
-                  watchedVideosCount === educationalVideos.length
-                    ? 'var(--positive)'
-                    : 'var(--muted)',
-                fontWeight: 600,
-              }}
-            >
-              {watchedVideosCount}/{educationalVideos.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          aria-current={activeTab === 'CHATBOT' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('CHATBOT');
-            setMobileMenuOpen(false);
-          }}
-          className="nav-item"
-        >
-          <span className="nav-item-left">
-            <IconConsult active={activeTab === 'CHATBOT'} />
-            <span>Konsultasi AI</span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          aria-current={activeTab === 'MODUL' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('MODUL');
-            setMobileMenuOpen(false);
-          }}
-          className="nav-item"
-        >
-          <span className="nav-item-left">
-            <IconLibrary active={activeTab === 'MODUL'} />
-            <span>Modul Bacaan</span>
-          </span>
-        </button>
-
-        {/* Profil Akun & Kontrol Bawah */}
-        <div
-          style={{
-            marginTop: 'auto',
-            paddingTop: 16,
-            borderTop: '1px solid var(--rule)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-          }}
-        >
-          {/* Card Info User */}
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 'var(--radius-inner)',
-              background: 'var(--raised)',
-              border: '2px solid var(--border)',
-              boxShadow: '2px 2px 0px var(--shadow-color)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background:
-                  currentUser.groupAllocation === 'CONTROL'
-                    ? '#e2e8f0'
-                    : '#a7f3d0',
-                color: '#0f172a',
-                border: '1.5px solid #0f172a',
-                boxShadow: '1.5px 1.5px 0px #0f172a',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 800,
-                fontSize: 14,
-                flex: 'none',
-              }}
-            >
-              <User size={18} />
-            </div>
-            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1 }}>
-              <div
-                style={{
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  color: 'var(--text)',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis',
-                  overflow: 'hidden',
-                }}
-              >
-                {currentUser.name}
-              </div>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: 'var(--muted)',
-                  fontFamily: 'var(--font-code)',
-                }}
-              >
-                {currentUser.token}
-              </div>
-              <div style={{ marginTop: 4 }}>
-                {currentUser.groupAllocation === 'CONTROL' ? (
-                  <span
-                    className="pill slate"
-                    style={{ height: 18, fontSize: 10, padding: '0 6px', fontWeight: 800 }}
-                  >
-                    Kontrol (X = 0)
-                  </span>
-                ) : (
-                  <span
-                    className="pill teal"
-                    style={{ height: 18, fontSize: 10, padding: '0 6px', fontWeight: 800 }}
-                  >
-                    Intervensi (X = 1)
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Toggle Tema Sidebar */}
+    <div className="sanctuary-app">
+      {/* HEADER ATAS BERSIH & TENANG */}
+      <header className="sanctuary-header">
+        <div className="sanctuary-header-inner">
           <button
             type="button"
-            onClick={toggleTheme}
-            className="btn"
-            style={{ width: '100%', justifyContent: 'flex-start', height: 38 }}
+            className="brand-home-trigger"
+            onClick={() => setActiveTab('KUESIONER')}
+            title="Kembali ke halaman awal program"
           >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}</span>
-          </button>
-
-          {/* Tombol Logout */}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="btn"
-            style={{
-              width: '100%',
-              justifyContent: 'flex-start',
-              height: 38,
-              color: 'var(--pill-negative-ink)',
-            }}
-          >
-            <LogOut size={15} />
-            <span>Keluar Akun</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* KOLOM UTAMA */}
-      <div className="framed-main-col">
-        {/* TOPBAR HEADER */}
-        <header className="framed-topbar">
-          {/* Versi Tampilan Desktop */}
-          <div className="framed-topbar-desktop">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="btn mobile-menu-btn"
-                aria-label="Buka navigasi"
-              >
-                <Menu size={16} />
-                <span>Menu</span>
-              </button>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 13.5,
-                  color: 'var(--muted)',
-                }}
-              >
-                <span style={{ fontWeight: 600 }}>TepatTes</span>
-                <span>·</span>
-                <span style={{ color: 'var(--text)', fontWeight: 700 }}>
-                  {activeTab === 'KUESIONER' && 'Kuesioner Pengguna'}
-                  {activeTab === 'VIDEO' && 'Video Edukasi'}
-                  {activeTab === 'CHATBOT' && 'Chatbot Edukasi'}
-                  {activeTab === 'MODUL' && 'Modul Pembelajaran'}
+            <TepatTesLogo size={36} />
+            <div className="brand-title-wrap">
+              <div className="brand-name-row">
+                <span className="brand-name-text">TepatTes</span>
+                <span
+                  className={`${currentUser.groupAllocation === 'CONTROL' ? 'pill slate' : 'pill teal'} hide-on-mobile`}
+                  style={{ height: 21, fontSize: 10.5, padding: '0 8px' }}
+                >
+                  {currentUser.groupAllocation === 'CONTROL' ? 'Kontrol X=0' : 'Intervensi X=1'}
                 </span>
               </div>
+              <span className="brand-tagline-text">aman · jelas · mandiri</span>
             </div>
+          </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="header-session-strip">
+            <span className="session-user-chip hide-on-mobile" title="ID Samaran Aktif">
               <span
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: 12,
-                  fontWeight: 800,
-                  fontFamily: 'var(--font-code)',
-                  color: '#0f172a',
-                  padding: '0 11px',
-                  height: 34,
-                  borderRadius: 10,
-                  background: '#fef08a',
-                  border: '1.5px solid #0f172a',
-                  boxShadow: '2px 2px 0px #0f172a',
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  background: 'var(--positive)',
                 }}
-                title="Sisa Waktu Sesi Aktif"
-              >
-                <Clock size={13} />
-                <span>{formattedTimer}</span>
-              </span>
+              />
+              <span style={{ fontFamily: 'var(--font-code)' }}>{currentUser.token}</span>
+            </span>
 
-              {/* Tombol Tema Cepat */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="theme-toggle-btn"
-                style={{ height: 32 }}
-                title="Ganti Tema Terang/Gelap"
-              >
-                {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-                <span>{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
-              </button>
+            <span className="session-timer-chip" title="Waktu Sesi Aktif">
+              <Clock size={12} className="hide-on-mobile" />
+              <span>{formattedTimer}</span>
+            </span>
 
-              <button
-                type="button"
-                className="mobile-samaran-btn"
-                onClick={() => setIsStealthMode(true)}
-                title="Aktifkan Mode Samaran (Tampilan Catatan Biologi)"
-                style={{ height: 32 }}
-              >
-                <IconStealth size={14} />
-                <span>Samaran</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsPrivacyModalOpen(true)}
+              className="privacy-quick-btn hide-on-mobile"
+            >
+              <Shield size={13} />
+              <span>Privasi singkat</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsStealthMode(true)}
+              className="disguise-pill-btn"
+              title="Sembunyikan layar ke catatan pelajaran Biologi"
+            >
+              <IconStealth size={13} />
+              <span>Sembunyikan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="circle-icon-btn"
+              title={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+              aria-label="Ganti Tema"
+            >
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="circle-icon-btn"
+              title="Keluar dari sesi akun"
+              aria-label="Keluar Akun"
+            >
+              <LogOut size={15} />
+            </button>
           </div>
+        </div>
+      </header>
 
-          {/* Versi Tampilan Mobile (Clean & Uncluttered Human-Crafted Bar) */}
-          <div className="framed-topbar-mobile mobile-header-bar">
-            <div className="mobile-header-left">
-              <TepatTesLogo size={28} />
-              <div style={{ minWidth: 0 }}>
-                <div
-                  className="mobile-user-token"
-                  style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-                >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {currentUser.token}
-                  </span>
-                  <span
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      background: 'var(--positive)',
-                      flexShrink: 0,
-                    }}
-                  />
-                </div>
-                <div className="mobile-user-sub">
-                  {currentUser.groupAllocation === 'CONTROL' ? 'Kontrol' : 'Intervensi'} · Hari {simulatedDay === 'H0' ? 0 : simulatedDay === 'H1' ? 1 : simulatedDay === 'H4' ? 4 : simulatedDay === 'H8' ? 8 : 10}
-                </div>
-              </div>
-            </div>
+      {/* STRIP STATUS SESI RINGKAS */}
+      <aside className="context-banner" aria-label="Informasi sesi">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="pill pos" style={{ height: 22, fontSize: 10.5, padding: '0 9px' }}>
+            RUANG PRIVAT
+          </span>
+          <span>
+            Masuk sebagai <strong style={{ color: 'var(--text)', fontFamily: 'var(--font-code)' }}>{currentUser.token}</strong> · Seluruh data dianonimkan & mengikuti pedoman WHO / Kemenkes RI.
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsPrivacyModalOpen(true)}
+          style={{
+            background: 'none',
+            border: 0,
+            padding: 0,
+            color: 'var(--accent-text)',
+            fontWeight: 800,
+            fontSize: 12,
+            cursor: 'pointer',
+          }}
+        >
+          Baca info privasi →
+        </button>
+      </aside>
 
-            <div className="mobile-header-right">
-              <div className="mobile-timer-pill" title="Waktu Sesi Privat">
-                <span>{formattedTimer}</span>
-              </div>
-
-              <button
-                type="button"
-                className="mobile-icon-btn"
-                onClick={toggleTheme}
-                title="Ganti Tema Terang/Gelap"
-                aria-label="Ganti Tema"
-              >
-                {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-              </button>
-
-              <button
-                type="button"
-                className="mobile-samaran-btn"
-                onClick={() => setIsStealthMode(true)}
-                title="Aktifkan Mode Samaran"
-                aria-label="Mode Samaran"
-              >
-                <IconStealth size={13} />
-                <span>Samaran</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
-        {/* AREA KERJA KONTEN */}
-        <main className="work-sheet">
+      {/* AREA KONTEN UTAMA TERPUSAT */}
+      <main className="sanctuary-main">
           {/* ===============================================================
               1. HALAMAN KUESIONER (Disajikan Langsung Setelah Login)
              =============================================================== */}
@@ -3287,12 +3257,23 @@ export default function SenyapWebApp() {
                         return (
                           <div key={construct.code} style={{ display: 'grid', gap: 12 }}>
                             {/* Section Header Card Sesuai Instrumen Resmi 30 Butir */}
-                            <div className="mockup-section-card">
+                            <div className={`mockup-section-card construct-${construct.code}`}>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                                 <div className="mockup-section-title">
                                   Bagian {construct.code === 'PT' ? 'A' : construct.code === 'SE' ? 'B' : construct.code === 'INT' ? 'C' : 'D'}. {construct.name} ({construct.code}1–{construct.code}{construct.items.length})
                                 </div>
-                                <span className="pill teal" style={{ height: 24, fontSize: 11 }}>
+                                <span
+                                  className={`pill ${
+                                    construct.code === 'PT'
+                                      ? 'sky'
+                                      : construct.code === 'SE'
+                                      ? 'mint'
+                                      : construct.code === 'INT'
+                                      ? 'lilac'
+                                      : 'peach'
+                                  }`}
+                                  style={{ height: 24, fontSize: 11 }}
+                                >
                                   Skor: {subscaleScore} / {construct.range[1]}
                                 </span>
                               </div>
@@ -4108,18 +4089,19 @@ export default function SenyapWebApp() {
                       </div>
                       <div className="chat-starter-strip">
                         {[
-                          'Apa perbedaan HIV dan AIDS?',
-                          'Kenapa OraQuick mengusap gusi?',
-                          'Apa arti masa jendela 12 minggu?',
-                          'Apakah obrolan saya di sini rahasia?',
-                        ].map((q) => (
+                          { q: 'Apa perbedaan HIV dan AIDS?', bg: 'var(--sky-card)' },
+                          { q: 'Kenapa OraQuick mengusap gusi?', bg: 'var(--peach-card)' },
+                          { q: 'Apa arti masa jendela 12 minggu?', bg: 'var(--lilac-card)' },
+                          { q: 'Apakah obrolan saya di sini rahasia?', bg: 'var(--mint-card)' },
+                        ].map((item) => (
                           <button
-                            key={q}
+                            key={item.q}
                             type="button"
                             className="chat-starter-chip"
-                            onClick={() => handleSendMessage(q)}
+                            style={{ background: item.bg }}
+                            onClick={() => handleSendMessage(item.q)}
                           >
-                            <span>{q}</span>
+                            <span>{item.q}</span>
                           </button>
                         ))}
                       </div>
@@ -4194,133 +4176,524 @@ export default function SenyapWebApp() {
           )}
 
           {/* ===============================================================
-              4. HALAMAN MODUL (Pusat Materi Bacaan & Edukasi Terlengkap)
+              4. HALAMAN BELAJAR & KUIS (Modul Bacaan + Kuis Formatif 5 Soal)
              =============================================================== */}
           {activeTab === 'MODUL' && (
             <div>
               <div className="title-row">
                 <div>
-                  <h1>Modul Pembelajaran</h1>
+                  <div className="section-kicker">Edukasi HIVST Ramah Remaja</div>
+                  <h1>Belajar & Cek Pemahaman</h1>
                   <p className="sub">
-                    Pusat materi edukatif komprehensif mengenai kesehatan
-                    reproduksi, prosedur teknis skrining mandiri, dan panduan hak
-                    kerahasiaan remaja.
+                    Pelajari materi ringkas berbasis pedoman WHO & Kemenkes RI, lalu uji pemahamanmu lewat kuis singkat tanpa penilaian yang menghakimi.
                   </p>
                 </div>
-                <div style={{ display: 'flex', gap: 8 }}>
+
+                {/* Segmented Switch: Materi Bacaan vs Kuis Pemahaman */}
+                <div className="segmented" style={{ alignSelf: 'flex-start' }}>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('KUESIONER')}
-                    className="btn"
+                    aria-pressed={learningMode === 'BACAAN'}
+                    onClick={() => setLearningMode('BACAAN')}
                   >
-                    <IconSurvey size={15} />
-                    <span>Lihat Kembali Kuesioner</span>
+                    Materi Bacaan (4)
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={learningMode === 'KUIS'}
+                    onClick={() => setLearningMode('KUIS')}
+                  >
+                    Kuis Singkat (5 Soal)
                   </button>
                 </div>
               </div>
 
-              {/* Grid Kartu Modul */}
-              <div className="sheet-grid">
-                {modulesData.map((module) => {
-                  const isDone = completedModules[module.id];
-                  return (
-                    <div key={module.id} className="col-6">
-                      <div className="module-card">
-                        <div>
+              {learningMode === 'BACAAN' ? (
+                <>
+                  {/* Filter Kategori Modul */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      overflowX: 'auto',
+                      paddingBottom: 14,
+                      marginBottom: 8,
+                    }}
+                  >
+                    {[
+                      { id: 'ALL', label: 'Semua Materi' },
+                      { id: 'Kesehatan Dasar', label: 'Dasar & Pencegahan' },
+                      { id: 'Panduan Praktis', label: 'Kit OraQuick®' },
+                      { id: 'Interpretasi Hasil', label: 'Garis Hasil & Masa Jendela' },
+                      { id: 'Privasi & Rujukan', label: 'Privasi & PKPR' },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setModuleCategoryFilter(cat.id)}
+                        className={`sim-day-pill ${
+                          moduleCategoryFilter === cat.id ? 'active' : ''
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Grid Kartu Modul */}
+                  <div className="sheet-grid">
+                    {modulesData
+                      .filter(
+                        (m) =>
+                          moduleCategoryFilter === 'ALL' ||
+                          m.category === moduleCategoryFilter
+                      )
+                      .map((module) => {
+                        const isDone = completedModules[module.id];
+                        const modColorClass =
+                          module.id === 'MOD-01'
+                            ? 'mod-sky'
+                            : module.id === 'MOD-02'
+                            ? 'mod-peach'
+                            : module.id === 'MOD-03'
+                            ? 'mod-lilac'
+                            : 'mod-mint';
+                        const modPillClass =
+                          module.id === 'MOD-01'
+                            ? 'sky'
+                            : module.id === 'MOD-02'
+                            ? 'peach'
+                            : module.id === 'MOD-03'
+                            ? 'lilac'
+                            : 'mint';
+                        return (
+                          <div key={module.id} className="col-6">
+                            <div className={`module-card ${modColorClass}`}>
+                              <div>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    marginBottom: 12,
+                                  }}
+                                >
+                                  <span className={`pill ${modPillClass}`}>{module.code}</span>
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 6,
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontSize: 12,
+                                        color: 'var(--muted)',
+                                        fontWeight: 600,
+                                      }}
+                                    >
+                                      {module.readTime}
+                                    </span>
+                                    {isDone && (
+                                      <span
+                                        className="pill pos"
+                                        style={{
+                                          height: 22,
+                                          fontSize: 11,
+                                          padding: '0 8px',
+                                        }}
+                                      >
+                                        <Check size={11} />
+                                        <span>Selesai</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <h3
+                                  style={{
+                                    fontSize: 18,
+                                    fontWeight: 800,
+                                    color: 'var(--text)',
+                                    margin: '0 0 8px',
+                                    letterSpacing: '-0.02em',
+                                  }}
+                                >
+                                  {module.title}
+                                </h3>
+
+                                <p
+                                  style={{
+                                    fontSize: 14,
+                                    color: 'var(--muted)',
+                                    margin: 0,
+                                    lineHeight: 1.58,
+                                  }}
+                                >
+                                  {module.summary}
+                                </p>
+                              </div>
+
+                              <div
+                                style={{
+                                  paddingTop: 14,
+                                  borderTop: '1.5px solid var(--rule)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 8,
+                                }}
+                              >
+                                <span className="pill teal">{module.category}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedModule(module)}
+                                  className="btn primary"
+                                  style={{ height: 36, fontSize: 13 }}
+                                >
+                                  <BookOpen size={14} />
+                                  <span>Baca Materi</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+
+                  {/* Callout Ajak Coba Kuis Formatif */}
+                  <div
+                    className="panel tint-teal"
+                    style={{
+                      marginTop: 22,
+                      padding: '20px 24px',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 14,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 3 }}>
+                        Ingin cek pemahamanmu dengan santai?
+                      </div>
+                      <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
+                        Ada 5 pertanyaan singkat seputar cara baca garis C/T, masa jendela 12 minggu, dan hak privasi remaja.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => setLearningMode('KUIS')}
+                    >
+                      <span>Mulai Kuis Singkat</span>
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                </>
+              ) : (
+                /* MODE KUIS FORMATIF 5 SOAL NON-MENGHAKIMI */
+                <div className="quiz-shell">
+                  {!quizCompleted ? (
+                    (() => {
+                      const activeQ =
+                        formativeQuizQuestions[quizIndex] || formativeQuizQuestions[0];
+                      const chosenLetter = quizSelections[activeQ.id];
+                      const chosenOption = activeQ.options.find(
+                        (o) => o.letter === chosenLetter
+                      );
+                      const isAnswered = Boolean(chosenLetter);
+                      const isCorrectChoice = Boolean(chosenOption?.isCorrect);
+                      const progressPct = Math.round(
+                        ((quizIndex + 1) / formativeQuizQuestions.length) * 100
+                      );
+
+                      return (
+                        <div className="panel">
                           <div
                             style={{
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              gap: 8,
+                              gap: 10,
                               marginBottom: 10,
+                              flexWrap: 'wrap',
                             }}
                           >
-                            <span className="pill cobalt">{module.code}</span>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 6,
-                              }}
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={quizIndex === 0}
+                              onClick={() => setQuizIndex((i) => Math.max(0, i - 1))}
+                              style={{ height: 34, padding: '0 12px', fontSize: 12.5 }}
                             >
-                              <span
-                                style={{
-                                  fontSize: 12,
-                                  color: 'var(--muted)',
-                                  fontWeight: 500,
-                                }}
-                              >
-                                {module.readTime}
+                              <ChevronLeft size={14} />
+                              <span>Soal Sebelumnya</span>
+                            </button>
+
+                            <span style={{ fontSize: 13, fontWeight: 800 }}>
+                              Pertanyaan {quizIndex + 1} dari {formativeQuizQuestions.length} ·{' '}
+                              <span style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-code)' }}>
+                                {progressPct}%
                               </span>
-                              {isDone && (
-                                <span
-                                  className="pill pos"
-                                  style={{
-                                    height: 20,
-                                    fontSize: 11,
-                                    padding: '0 6px',
-                                  }}
-                                >
-                                  Selesai
-                                </span>
-                              )}
-                            </div>
+                            </span>
+
+                            <button
+                              type="button"
+                              className="btn"
+                              onClick={() => setLearningMode('BACAAN')}
+                              style={{ height: 34, padding: '0 12px', fontSize: 12.5 }}
+                            >
+                              <span>Ke Materi</span>
+                            </button>
                           </div>
 
-                          <h3
-                            style={{
-                              fontSize: 17,
-                              fontWeight: 700,
-                              color: 'var(--text)',
-                              margin: '0 0 8px',
-                            }}
-                          >
-                            {module.title}
-                          </h3>
+                          <div className="slim-progress-track" style={{ marginBottom: 20 }}>
+                            <div
+                              className="slim-progress-fill"
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
 
-                          <p
+                          <h2
                             style={{
-                              fontSize: 13.5,
-                              color: 'var(--muted)',
-                              margin: 0,
-                              lineHeight: 1.55,
+                              fontSize: 19,
+                              fontWeight: 800,
+                              lineHeight: 1.42,
+                              margin: '0 0 18px',
+                              letterSpacing: '-0.02em',
                             }}
                           >
-                            {module.summary}
-                          </p>
+                            {activeQ.question}
+                          </h2>
+
+                          <div style={{ display: 'grid', gap: 11 }}>
+                            {activeQ.options.map((opt) => {
+                              const isPicked = chosenLetter === opt.letter;
+                              let stateClass = '';
+                              if (isAnswered) {
+                                if (opt.isCorrect) stateClass = 'correct';
+                                else if (isPicked && !opt.isCorrect) stateClass = 'incorrect';
+                              }
+
+                              return (
+                                <button
+                                  key={opt.letter}
+                                  type="button"
+                                  className={`quiz-option-btn ${stateClass}`}
+                                  onClick={() =>
+                                    setQuizSelections((prev) => ({
+                                      ...prev,
+                                      [activeQ.id]: opt.letter,
+                                    }))
+                                  }
+                                >
+                                  <span className="quiz-option-letter">{opt.letter}</span>
+                                  <span
+                                    style={{
+                                      fontSize: 14.5,
+                                      fontWeight: 700,
+                                      lineHeight: 1.5,
+                                      paddingTop: 2,
+                                    }}
+                                  >
+                                    {opt.text}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {isAnswered && (
+                            <div
+                              className={`quiz-feedback-box ${
+                                isCorrectChoice ? 'is-correct' : 'is-gentle'
+                              }`}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  marginBottom: 6,
+                                }}
+                              >
+                                <span
+                                  className={`pill ${isCorrectChoice ? 'pos' : 'warn'}`}
+                                >
+                                  {isCorrectChoice ? (
+                                    <>
+                                      <Check size={12} />
+                                      <span>Sip, kamu menangkap intinya!</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Info size={12} />
+                                      <span>Nggak apa-apa—ini bagian penting</span>
+                                    </>
+                                  )}
+                                </span>
+                              </div>
+
+                              <p
+                                style={{
+                                  margin: '0 0 14px',
+                                  fontSize: 14,
+                                  lineHeight: 1.6,
+                                  color: 'var(--text)',
+                                }}
+                              >
+                                {activeQ.explanation}
+                              </p>
+
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 10,
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  className="btn"
+                                  onClick={() => {
+                                    const related = modulesData.find(
+                                      (m) => m.id === activeQ.relatedModuleId
+                                    );
+                                    if (related) setSelectedModule(related);
+                                  }}
+                                  style={{ height: 36, fontSize: 12.5 }}
+                                >
+                                  <BookOpen size={14} />
+                                  <span>Baca Materinya</span>
+                                </button>
+
+                                {quizIndex < formativeQuizQuestions.length - 1 ? (
+                                  <button
+                                    type="button"
+                                    className="btn primary"
+                                    onClick={() => setQuizIndex((i) => i + 1)}
+                                    style={{ height: 38 }}
+                                  >
+                                    <span>Lanjut Soal Berikutnya</span>
+                                    <ChevronRight size={15} />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn primary"
+                                    onClick={() => setQuizCompleted(true)}
+                                    style={{ height: 38 }}
+                                  >
+                                    <span>Lihat Ringkasan Pemahaman</span>
+                                    <ChevronRight size={15} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </div>
-
-                        <div
+                      );
+                    })()
+                  ) : (
+                    <div className="panel">
+                      <div style={{ textAlign: 'center', padding: '10px 0 18px' }}>
+                        <span className="eyebrow-label" style={{ marginBottom: 10 }}>
+                          Ringkasan Cek Pemahaman
+                        </span>
+                        <h2 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 8px' }}>
+                          Skor Pemahaman: {quizScoreCount} dari {formativeQuizQuestions.length}
+                        </h2>
+                        <p
                           style={{
-                            paddingTop: 12,
-                            borderTop: '1px solid var(--rule)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
+                            fontSize: 14.5,
+                            color: 'var(--muted)',
+                            maxWidth: 520,
+                            margin: '0 auto',
                           }}
                         >
-                          <span
-                            className="pill teal"
-                            style={{ fontSize: 11.5 }}
-                          >
-                            {module.category}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedModule(module)}
-                            className="btn primary"
-                            style={{ height: 34, fontSize: 13 }}
-                          >
-                            <Eye size={14} />
-                            <span>Buka Modul</span>
-                          </button>
+                          {quizScoreCount >= 4
+                            ? 'Mantap! Kamu sudah memahami prinsip dasar skrining mandiri OraQuick® dan langkah aman setelah membaca hasil.'
+                            : 'Terima kasih sudah mencoba! Tidak masalah jika belum hafal semuanya—kamu bisa mengulang kuis atau membuka modul kapan saja dengan tenang.'}
+                        </p>
+                      </div>
+
+                      <div
+                        className="panel tint-amber"
+                        style={{ padding: '18px 20px', marginBottom: 20, boxShadow: 'none' }}
+                      >
+                        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 8 }}>
+                          Tiga Hal yang Wajib Selalu Diingat:
                         </div>
+                        <ul
+                          style={{
+                            margin: 0,
+                            paddingLeft: 18,
+                            display: 'grid',
+                            gap: 6,
+                            fontSize: 13.5,
+                            lineHeight: 1.55,
+                          }}
+                        >
+                          <li>
+                            <strong>2 Garis (C &amp; T, walau T samar) = Reaktif:</strong> Tarik napas, ini belum diagnosis akhir. Segera lanjutkan tes konfirmasi di Puskesmas/PKPR atau rumah sakit.
+                          </li>
+                          <li>
+                            <strong>Tanpa Garis C = Invalid:</strong> Jangan disimpulkan negatif; skrining tidak sah dan harus diulang dengan kit baru (baca hasil hanya di menit ke-20 s/d 40).
+                          </li>
+                          <li>
+                            <strong>Masa Jendela 12 Minggu:</strong> Hasil 1 garis C (Nonreaktif) belum menyingkirkan paparan yang baru terjadi dalam 12 minggu terakhir.
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'center',
+                          gap: 10,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            setQuizSelections({});
+                            setQuizIndex(0);
+                            setQuizCompleted(false);
+                          }}
+                        >
+                          <RotateCcw size={14} />
+                          <span>Ulangi Kuis</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setLearningMode('BACAAN')}
+                        >
+                          <BookOpen size={14} />
+                          <span>Kembali ke Materi</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => setActiveTab('BANTUAN')}
+                        >
+                          <HeartHandshake size={15} />
+                          <span>Lihat Panduan Pasca-Tes &amp; Bantuan</span>
+                        </button>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  )}
+                </div>
+              )}
 
               {/* MODAL PEMBACA MODUL LENGKAP */}
               {selectedModule && (
@@ -4332,11 +4705,10 @@ export default function SenyapWebApp() {
                     className="module-modal-content"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Header Modal */}
                     <div
                       style={{
                         padding: '18px 24px',
-                        borderBottom: '1px solid var(--border)',
+                        borderBottom: '1.5px solid var(--line-soft)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -4350,20 +4722,16 @@ export default function SenyapWebApp() {
                             display: 'flex',
                             alignItems: 'center',
                             gap: 8,
-                            marginBottom: 4,
+                            marginBottom: 5,
                           }}
                         >
-                          <span className="pill cobalt">
-                            {selectedModule.code}
-                          </span>
-                          <span className="pill teal">
-                            {selectedModule.readTime}
-                          </span>
+                          <span className="pill cobalt">{selectedModule.code}</span>
+                          <span className="pill teal">{selectedModule.readTime}</span>
                         </div>
                         <h2
                           style={{
                             fontSize: 18,
-                            fontWeight: 700,
+                            fontWeight: 800,
                             margin: 0,
                             color: 'var(--text)',
                           }}
@@ -4371,17 +4739,26 @@ export default function SenyapWebApp() {
                           {selectedModule.title}
                         </h2>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedModule(null)}
-                        className="btn"
-                        style={{ padding: 6, height: 32 }}
-                      >
-                        <X size={16} />
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <button
+                          type="button"
+                          onClick={() => setIsStealthMode(true)}
+                          className="disguise-pill-btn"
+                        >
+                          <IconStealth size={13} />
+                          <span>Sembunyikan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedModule(null)}
+                          className="circle-icon-btn"
+                          aria-label="Tutup bacaan"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Body Isi Bacaan */}
                     <div
                       style={{
                         padding: '24px',
@@ -4395,9 +4772,9 @@ export default function SenyapWebApp() {
                         <div key={i}>
                           <h4
                             style={{
-                              fontSize: 15,
-                              fontWeight: 700,
-                              color: 'var(--accent)',
+                              fontSize: 15.5,
+                              fontWeight: 800,
+                              color: 'var(--accent-text)',
                               margin: '0 0 8px',
                             }}
                           >
@@ -4405,10 +4782,10 @@ export default function SenyapWebApp() {
                           </h4>
                           <p
                             style={{
-                              fontSize: 14,
+                              fontSize: 14.5,
                               color: 'var(--text)',
                               margin: 0,
-                              lineHeight: 1.65,
+                              lineHeight: 1.68,
                               whiteSpace: 'pre-line',
                             }}
                           >
@@ -4417,21 +4794,14 @@ export default function SenyapWebApp() {
                         </div>
                       ))}
 
-                      {/* Poin Utama / Key Takeaways */}
                       <div
-                        style={{
-                          padding: '16px 18px',
-                          borderRadius: 'var(--radius-inner)',
-                          background: '#fef9c3',
-                          border: '2px solid #0f172a',
-                          boxShadow: '3px 3px 0px #0f172a',
-                        }}
+                        className="panel tint-amber"
+                        style={{ padding: '16px 18px', boxShadow: 'none' }}
                       >
                         <div
                           style={{
                             fontSize: 13.5,
                             fontWeight: 800,
-                            color: '#0f172a',
                             marginBottom: 8,
                           }}
                         >
@@ -4441,7 +4811,6 @@ export default function SenyapWebApp() {
                           style={{
                             margin: 0,
                             paddingLeft: 18,
-                            color: '#1e293b',
                             fontSize: 13.5,
                             fontWeight: 600,
                             lineHeight: 1.6,
@@ -4454,15 +4823,16 @@ export default function SenyapWebApp() {
                       </div>
                     </div>
 
-                    {/* Footer Modal */}
                     <div
                       style={{
                         padding: '14px 24px',
-                        borderTop: '1px solid var(--border)',
+                        borderTop: '1.5px solid var(--line-soft)',
                         background: 'var(--raised)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 10,
                       }}
                     >
                       <button
@@ -4487,7 +4857,7 @@ export default function SenyapWebApp() {
                           showToast(
                             !nextState
                               ? 'Status modul diubah menjadi belum selesai.'
-                              : 'Selamat! Anda telah menyelesaikan modul ini.'
+                              : 'Selamat! Kamu telah menyelesaikan modul ini.'
                           );
                         }}
                         className={`btn ${
@@ -4507,7 +4877,7 @@ export default function SenyapWebApp() {
                         onClick={() => setSelectedModule(null)}
                         className="btn primary"
                       >
-                        Tutup Bacaan
+                        Selesai &amp; Tutup
                       </button>
                     </div>
                   </div>
@@ -4515,105 +4885,449 @@ export default function SenyapWebApp() {
               )}
             </div>
           )}
-        </main>
+
+          {/* ===============================================================
+              5. HALAMAN BANTUAN & RUJUKAN PASCA-TES (PEP <=72 Jam & Triase Hasil)
+             =============================================================== */}
+          {activeTab === 'BANTUAN' && (
+            <div>
+              <div className="title-row">
+                <div>
+                  <div className="section-kicker">Setelah Membaca Hasil &amp; Situasi Mendesak</div>
+                  <h1>Bantuan &amp; Langkah Lanjut yang Tenang</h1>
+                  <p className="sub">
+                    Panduan jelas tanpa menghakimi setelah membaca garis alat tes mandiri, informasi darurat pasca-paparan, serta rujukan ramah remaja PKPR.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => setActiveTab('CHATBOT')}
+                >
+                  <IconConsult size={16} active />
+                  <span>Tanya Pendamping AI</span>
+                </button>
+              </div>
+
+              <div className="support-hero-grid">
+                <div className="panel tint-amber" style={{ justifyContent: 'space-between', gap: 16 }}>
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <span className="pill warn">Penting &amp; Peka Waktu</span>
+                      <span
+                        className="triage-badge-num"
+                        style={{ background: '#ffe28a', color: '#182235' }}
+                      >
+                        &le; 72 JAM
+                      </span>
+                    </div>
+                    <h2 style={{ fontSize: 19, fontWeight: 800, margin: '0 0 8px' }}>
+                      Baru mengalami paparan berisiko dalam 72 jam terakhir?
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text)' }}>
+                      Jangan menunggu masa jendela 12 minggu atau hanya mengandalkan self-test. Segera datangi IGD Rumah Sakit atau Puskesmas rujukan HIV untuk menanyakan <strong>PEP (Post-Exposure Prophylaxis)</strong> — paling efektif diberikan sesegera mungkin (ideal &lt; 24 jam, maksimal 72 jam setelah paparan).
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <a
+                      href="https://kemkes.go.id"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn amber"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <span>Info Layanan Kemenkes</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="panel tint-rose" style={{ justifyContent: 'space-between', gap: 16 }}>
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <span className="pill rose">Jika Muncul 2 Garis (C &amp; T)</span>
+                      <span
+                        className="triage-badge-num"
+                        style={{ background: '#ffd4da', color: '#6e1825' }}
+                      >
+                        REAKTIF
+                      </span>
+                    </div>
+                    <h2 style={{ fontSize: 19, fontWeight: 800, margin: '0 0 8px' }}>
+                      Tarik napas dulu. Hasil ini belum merupakan diagnosis akhir.
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text)' }}>
+                      Skrining mandiri bersifat triase awal. Hasil Reaktif (termasuk jika garis T tipis/samar) harus dikonfirmasi lewat pemeriksaan laboratorium resmi di <strong>Puskesmas (layanan PKPR), klinik, atau rumah sakit</strong>. Bila terbukti positif, terapi ARV sedini mungkin menjaga tubuh tetap sehat.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={handleCopyCompanionMessage}
+                      className="btn primary"
+                    >
+                      {companionScriptCopied ? <Check size={15} /> : <Copy size={15} />}
+                      <span>
+                        {companionScriptCopied
+                          ? 'Pesan Tersalin!'
+                          : 'Salin Pesan Minta Ditemani'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="result-triage-grid">
+                <div className="panel tint-mint" style={{ padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span className="pill mint">1 Garis di C</span>
+                    <strong style={{ fontSize: 12, fontFamily: 'var(--font-code)', color: 'var(--muted)' }}>
+                      T Kosong
+                    </strong>
+                  </div>
+                  <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: '0 0 6px' }}>
+                    Nonreaktif (Negatif)
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
+                    Antibodi tidak terdeteksi saat ini. Bila ada risiko dalam <strong>12 minggu terakhir</strong> (masa jendela), jadwalkan tes ulang setelah genap 12 minggu dan pertahankan langkah pencegahan.
+                  </p>
+                </div>
+
+                <div className="panel tint-coral" style={{ padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span className="pill rose">2 Garis (C &amp; T)</span>
+                    <strong style={{ fontSize: 12, fontFamily: 'var(--font-code)', color: 'var(--muted)' }}>
+                      Walau T Samar
+                    </strong>
+                  </div>
+                  <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: '0 0 6px' }}>
+                    Reaktif (Perlu Konfirmasi)
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
+                    Jangan mengulang self-test berkali-kali sendirian. Kunjungi layanan ramah remaja PKPR Puskesmas atau klinik untuk tes konfirmasi berstandar nasional secara rahasia.
+                  </p>
+                </div>
+
+                <div className="panel tint-lemon" style={{ padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span className="pill lemon">Garis C Kosong</span>
+                    <strong style={{ fontSize: 12, fontFamily: 'var(--font-code)', color: 'var(--muted)' }}>
+                      Tidak Sah
+                    </strong>
+                  </div>
+                  <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: '0 0 6px' }}>
+                    Invalid (Ulangi Kit Baru)
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
+                    Jika tidak muncul garis di C (baik ada maupun tidak ada garis di T), alat tidak bekerja semestinya. Hasil tidak bisa dipakai—ulangi dengan kit baru atau cek langsung di Puskesmas.
+                  </p>
+                </div>
+              </div>
+
+              <div className="panel">
+                <div className="panel-header">
+                  <div>
+                    <span className="eyebrow-label" style={{ marginBottom: 5 }}>
+                      Jalur Dukungan Terpercaya
+                    </span>
+                    <h2>Ke Mana Kamu Bisa Mencari Pendampingan?</h2>
+                  </div>
+                </div>
+
+                <div className="sheet-grid">
+                  <div className="col-4">
+                    <div
+                      className="panel tint-teal"
+                      style={{ padding: '18px', height: '100%', boxShadow: 'none' }}
+                    >
+                      <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: '0 0 6px' }}>
+                        1. Puskesmas / Layanan PKPR
+                      </h3>
+                      <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
+                        <strong>Pelayanan Kesehatan Peduli Remaja (PKPR)</strong> tersedia di Puskesmas dengan konselor terlatih yang menjaga kerahasiaan, ramah remaja, dan terjangkau/gratis.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="col-4">
+                    <div
+                      className="panel tint-cobalt"
+                      style={{ padding: '18px', height: '100%', boxShadow: 'none' }}
+                    >
+                      <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: '0 0 6px' }}>
+                        2. Klinik VCT / Rumah Sakit
+                      </h3>
+                      <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
+                        Menyediakan layanan konseling &amp; tes HIV sukarela (KTS/VCT), pemeriksaan konfirmasi resmi, layanan PEP darurat (&le; 72 jam), serta terapi ARV.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="col-4">
+                    <div
+                      className="panel tint-emerald"
+                      style={{
+                        padding: '18px',
+                        height: '100%',
+                        boxShadow: 'none',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      }}
+                    >
+                      <div>
+                        <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: '0 0 6px' }}>
+                          3. Orang Dewasa / Sahabat Tepercaya
+                        </h3>
+                        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
+                          Pergi ke fasilitas kesehatan sering terasa lebih ringan jika ditemani kakak, konselor sekolah, atau teman dekat yang kamu percaya tanpa perlu membuka detail yang belum siap kamu ceritakan.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyCompanionMessage}
+                        className="btn"
+                        style={{ width: '100%', height: 36, fontSize: 12.5 }}
+                      >
+                        <Copy size={13} />
+                        <span>Salin Draf Ajakan Ditemani</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 18,
+                    paddingTop: 14,
+                    borderTop: '1.5px solid var(--rule)',
+                    fontSize: 12,
+                    color: 'var(--faint)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                  }}
+                >
+                  <span>
+                    Sumber rujukan: Pedoman WHO HIV Testing Services · Permenkes RI Penanggulangan HIV/AIDS · Petunjuk Resmi OraQuick® HIV Self-Test.
+                  </span>
+                  <a
+                    href="https://global.oraquick.com/taking-the-test"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: 'var(--accent-text)', fontWeight: 700, textDecoration: 'none' }}
+                  >
+                    Leaflet Resmi OraQuick® ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+      </main>
+
+      {/* FLOATING BOTTOM CAPSULE NAVIGATION (AKTIF DI DESKTOP & HP) */}
+      <div className="floating-capsule-wrap">
+        <nav className="floating-capsule-nav" aria-label="Navigasi utama aplikasi">
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'KUESIONER' ? 'active' : ''}`}
+            onClick={() => setActiveTab('KUESIONER')}
+          >
+            <IconSurvey size={18} active={activeTab === 'KUESIONER'} />
+            <span>Kuesioner</span>
+            {questionnaireSubmitted && <span className="capsule-nav-badge" title="Kuesioner tersimpan" />}
+          </button>
+
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'VIDEO' ? 'active' : ''}`}
+            onClick={() => setActiveTab('VIDEO')}
+          >
+            <IconVideoPlay size={18} active={activeTab === 'VIDEO'} />
+            <span>Video</span>
+          </button>
+
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'MODUL' ? 'active' : ''}`}
+            onClick={() => setActiveTab('MODUL')}
+          >
+            <IconLibrary size={18} active={activeTab === 'MODUL'} />
+            <span>Belajar</span>
+          </button>
+
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'CHATBOT' ? 'active' : ''}`}
+            onClick={() => setActiveTab('CHATBOT')}
+          >
+            <IconConsult size={18} active={activeTab === 'CHATBOT'} />
+            <span>Konsultasi</span>
+          </button>
+
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'BANTUAN' ? 'active' : ''}`}
+            onClick={() => setActiveTab('BANTUAN')}
+          >
+            <IconSupportHeart size={18} active={activeTab === 'BANTUAN'} />
+            <span>Bantuan</span>
+          </button>
+        </nav>
       </div>
 
-      {/* FLOATING GLASS DOCK NAVIGATION BAR FOR MOBILE (HP & TAB) */}
-      <nav className="mobile-bottom-nav" aria-label="Navigasi Bawah">
-        <button
-          type="button"
-          className={`mobile-bottom-nav-item ${
-            activeTab === 'KUESIONER' ? 'active' : ''
-          }`}
-          onClick={() => setActiveTab('KUESIONER')}
+      {/* MODAL PRIVASI SINGKAT (DARI HEADER UTAMA) */}
+      {isPrivacyModalOpen && (
+        <div
+          className="module-modal-overlay"
+          onClick={() => setIsPrivacyModalOpen(false)}
         >
-          <div className="nav-icon-capsule">
-            <IconSurvey size={19} active={activeTab === 'KUESIONER'} />
+          <div
+            className="module-modal-content"
+            style={{ maxWidth: 560 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                padding: '18px 24px',
+                borderBottom: '1.5px solid var(--line-soft)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'var(--raised)',
+              }}
+            >
+              <div>
+                <span className="eyebrow-label" style={{ marginBottom: 4 }}>
+                  Privasi Tanpa Jargon
+                </span>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
+                  Perlindungan Privasi Sesi Kamu
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPrivacyModalOpen(false)}
+                className="circle-icon-btn"
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ padding: '22px 24px', display: 'grid', gap: 14, overflowY: 'auto' }}>
+              <div className="panel tint-teal" style={{ padding: '14px 16px', boxShadow: 'none' }}>
+                <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
+                  ID Samaran Aktif: <code>{currentUser.token}</code>
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+                  Akun ini tidak terhubung ke nama asli, nomor telepon, atau alamat rumahmu. Pesan konsultasi disaring dengan <em>PII Scrubber</em> dan dienkripsi AES-256-GCM.
+                </p>
+              </div>
+              <div className="panel tint-amber" style={{ padding: '14px 16px', boxShadow: 'none' }}>
+                <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
+                  Cara Kerja Tombol &ldquo;Sembunyikan&rdquo;
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+                  Menekan <strong>Sembunyikan</strong> langsung menutup seluruh tampilan TepatTes dan menggantinya dengan materi pelajaran Biologi SMA (beserta judul tab browser). Ingat bahwa riwayat peramban tetap mengikuti pengaturan browser di perangkatmu.
+                </p>
+              </div>
+            </div>
+            <div
+              style={{
+                padding: '14px 24px',
+                borderTop: '1.5px solid var(--line-soft)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: 'var(--raised)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPrivacyModalOpen(false);
+                  handleLogout();
+                }}
+                className="btn"
+                style={{ color: 'var(--pill-negative-ink)' }}
+              >
+                <LogOut size={14} />
+                <span>Keluar Akun</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPrivacyModalOpen(false)}
+                className="btn primary"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
-          <span>Kuesioner</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-bottom-nav-item ${
-            activeTab === 'VIDEO' ? 'active' : ''
-          }`}
-          onClick={() => setActiveTab('VIDEO')}
-        >
-          <div className="nav-icon-capsule">
-            <IconVideoPlay size={19} active={activeTab === 'VIDEO'} />
-          </div>
-          <span>Video</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-bottom-nav-item ${
-            activeTab === 'CHATBOT' ? 'active' : ''
-          }`}
-          onClick={() => setActiveTab('CHATBOT')}
-        >
-          <div className="nav-icon-capsule">
-            <IconConsult size={19} active={activeTab === 'CHATBOT'} />
-          </div>
-          <span>Konsultasi</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-bottom-nav-item ${
-            activeTab === 'MODUL' ? 'active' : ''
-          }`}
-          onClick={() => setActiveTab('MODUL')}
-        >
-          <div className="nav-icon-capsule">
-            <IconLibrary size={19} active={activeTab === 'MODUL'} />
-          </div>
-          <span>Modul</span>
-        </button>
-      </nav>
+        </div>
+      )}
 
       {/* OVERLAY MODE SAMARAN (STEALTH PANIC SCREEN) */}
       {isStealthMode && (
-        <div className="stealth-overlay" role="dialog" aria-modal="true" aria-label="Mode Samaran">
-          <div className="stealth-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <BookOpen size={20} color="var(--accent)" />
-              <div>
-                <div style={{ fontSize: 14.5, fontWeight: 800 }}>Catatan Pembelajaran Daring Siswa</div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>SMA Negeri 1 • Bab 7: Sistem Sirkulasi & Imunologi Manusia</div>
+        <div className="stealth-overlay" role="dialog" aria-modal="true" aria-label="Catatan Pembelajaran Siswa">
+          <div className="stealth-inner">
+            <div className="stealth-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <BookOpen size={20} color="var(--accent)" />
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 800 }}>Catatan Pembelajaran Siswa</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>Biologi Kelas XI · Bab 7: Sistem Pertahanan &amp; Imunologi Manusia</div>
+                </div>
               </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setIsStealthMode(false);
+                  showToast('Mode samaran ditutup. Melanjutkan sesi.');
+                }}
+                style={{ fontSize: 12.5, height: 36, padding: '0 14px' }}
+              >
+                <X size={14} />
+                <span>Kembali</span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setIsStealthMode(false);
-                showToast('Mode samaran ditutup. Melanjutkan sesi kuesioner.');
-              }}
-              style={{ fontSize: 12, height: 34, padding: '0 12px' }}
-            >
-              <X size={14} />
-              <span>Kembali</span>
-            </button>
-          </div>
 
-          <div className="panel" style={{ marginBottom: 16 }}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 10px', color: 'var(--text)' }}>
-              1. Konsep Dasar Pertahanan Tubuh Spesifik
-            </h3>
-            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text)', marginBottom: 12 }}>
-              Imunitas spesifik merupakan mekanisme pertahanan yang memiliki kemampuan untuk mengenali secara spesifik antigen patogen tertentu dan membentuk memori imunologis. Sistem ini terutama diperantarai oleh sel-sel limfosit.
-            </p>
-            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--muted)' }}>
-              Limfosit T (sel T) berkembang di timus dan berperan dalam respons imun seluler. Sel T CD4+ (T helper) mengoordinasikan respons imun melalui pelepasan sitokin, sedangkan sel T CD8+ (T sitotoksik) menghancurkan sel inang yang telah terinfeksi.
-            </p>
-          </div>
+            <div className="panel" style={{ marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 10px', color: 'var(--text)' }}>
+                1. Konsep Dasar Imunitas Bawaan &amp; Adaptif
+              </h3>
+              <p style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--text)', marginBottom: 12 }}>
+                Imunitas spesifik merupakan mekanisme pertahanan tubuh yang mengenali antigen patogen secara spesifik dan membentuk memori imunologis melalui kerja sel-sel limfosit.
+              </p>
+              <p style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--muted)', margin: 0 }}>
+                Limfosit T berkembang di timus dan berperan dalam respons imun seluler. Sel T CD4+ (T helper) mengoordinasikan respons imun melalui pelepasan sitokin, sedangkan sel T CD8+ menghancurkan sel inang yang terinfeksi patogen intraseluler.
+              </p>
+            </div>
 
-          <div className="panel">
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 10px', color: 'var(--text)' }}>
-              2. Pembentukan Antibodi oleh Sel Limfosit B
-            </h3>
-            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text)', margin: 0 }}>
-              Limfosit B berdiferensiasi menjadi sel plasma yang mensekresikan imunoglobulin (IgG, IgM, IgA, IgE, dan IgD). Ikatan antigen-antibodi akan menetralkan toksin, memicu aglutinasi, atau mengaktifkan kaskade komplemen untuk lisis sel target.
-            </p>
+            <div className="panel">
+              <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 10px', color: 'var(--text)' }}>
+                2. Pembentukan Antibodi oleh Sel Limfosit B
+              </h3>
+              <p style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--text)', margin: 0 }}>
+                Limfosit B berdiferensiasi menjadi sel plasma yang mensekresikan imunoglobulin (IgG, IgM, IgA, IgE, dan IgD). Ikatan antigen-antibodi menetralkan toksin, memicu aglutinasi, atau mengaktifkan komplemen.
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -4624,23 +5338,23 @@ export default function SenyapWebApp() {
           role="status"
           style={{
             position: 'fixed',
-            bottom: 24,
-            right: 24,
-            zIndex: 70,
-            background: '#fef08a',
-            color: '#0f172a',
+            bottom: 84,
+            right: 20,
+            zIndex: 80,
+            background: 'var(--surface)',
+            color: 'var(--text)',
             padding: '10px 16px',
-            borderRadius: 12,
-            border: '2px solid #0f172a',
+            borderRadius: 999,
+            border: '2px solid var(--border)',
             fontSize: 13,
             fontWeight: 800,
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            boxShadow: '4px 4px 0px #0f172a',
+            boxShadow: 'var(--shadow-float)',
           }}
         >
-          <Check size={16} color="#059669" />
+          <Check size={16} color="var(--positive)" />
           <span>{toastMessage}</span>
         </div>
       )}

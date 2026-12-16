@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="bgWash" x1="0" y1="0" x2="1600" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EC"/>
+      <stop offset="48%" stop-color="#EEF5FF"/>
+      <stop offset="100%" stop-color="#EEFCF6"/>
+    </linearGradient>
+    <radialGradient id="blobSky" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#99C2FF" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#99C2FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blobMint" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8DF0CA" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#8DF0CA" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blobCoral" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFA6B8" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#FFA6B8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blobLilac" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#D2BFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#D2BFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#bgWash)"/>
+
+  <!-- Ambient Pastel Orbs -->
+  <circle cx="190" cy="170" r="320" fill="url(#blobSky)"/>
+  <circle cx="1410" cy="180" r="310" fill="url(#blobCoral)"/>
+  <circle cx="210" cy="840" r="330" fill="url(#blobMint)"/>
+  <circle cx="1400" cy="830" r="320" fill="url(#blobLilac)"/>
+
+  <!-- Top-Left Health Motif: Protective Medical Shield & Wellness Leaves -->
+  <g opacity="0.62" transform="translate(68, 96)">
+    <!-- Soft Shadow Offset -->
+    <path d="M96 22L30 50V104C30 156 58 201 96 218C134 201 162 156 162 104V50L96 22Z" fill="#C7DCFF" transform="translate(5, 5)"/>
+    <path d="M96 22L30 50V104C30 156 58 201 96 218C134 201 162 156 162 104V50L96 22Z" fill="#E3EEFF" stroke="#3B66F5" stroke-width="3" stroke-opacity="0.45"/>
+    <!-- Medical Cross Inside Shield -->
+    <rect x="85" y="84" width="22" height="64" rx="8" fill="#A8F5D8" stroke="#168A63" stroke-width="2.5" stroke-opacity="0.45"/>
+    <rect x="64" y="105" width="64" height="22" rx="8" fill="#A8F5D8" stroke="#168A63" stroke-width="2.5" stroke-opacity="0.45"/>
+    <!-- Floating Immunity Bubbles -->
+    <circle cx="198" cy="54" r="18" fill="#FFE066" fill-opacity="0.65" stroke="#161B33" stroke-width="2" stroke-opacity="0.22"/>
+    <circle cx="225" cy="90" r="9" fill="#FF9EB1" fill-opacity="0.65"/>
+  </g>
+
+  <!-- Top-Right Health Motif: Care Heart & Gentle Pulse Wave -->
+  <g opacity="0.58" transform="translate(1310, 92)">
+    <path d="M110 184C110 184 36 136 36 82C36 56 56 36 81 36C96 36 108 44 110 55C112 44 124 36 139 36C164 36 184 56 184 82C184 136 110 184 110 184Z" fill="#FFD6E0" stroke="#E04F70" stroke-width="3" stroke-opacity="0.42"/>
+    <!-- Gentle EKG / Heartbeat Line -->
+    <path d="M10 112H68L84 82L104 138L122 96L136 112H208" stroke="#3B66F5" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.45"/>
+    <!-- Rounded Medical Capsule -->
+    <g transform="translate(20, 188) rotate(-18)">
+      <rect x="0" y="0" width="84" height="36" rx="18" fill="#FFFFFF" stroke="#161B33" stroke-width="2.2" stroke-opacity="0.25"/>
+      <path d="M42 0H66C75.94 0 84 8.06 84 18C84 27.94 75.94 36 66 36H42V0Z" fill="#A8F5D8" fill-opacity="0.85"/>
+      <line x1="42" y1="2" x2="42" y2="34" stroke="#161B33" stroke-width="2" stroke-opacity="0.22"/>
+    </g>
+  </g>
+
+  <!-- Bottom-Left Health Motif: Botanical Wellness Leaves & Medical Cross Badge -->
+  <g opacity="0.6" transform="translate(56, 710)">
+    <!-- Botanical Leaf 1 -->
+    <path d="M42 196C42 122 96 72 168 68C164 140 116 192 42 196Z" fill="#C9F8E5" stroke="#158763" stroke-width="2.5" stroke-opacity="0.38"/>
+    <path d="M46 192C84 152 120 116 162 74" stroke="#158763" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.35"/>
+    <!-- Botanical Leaf 2 -->
+    <path d="M36 196C14 148 24 96 68 62C94 108 82 162 36 196Z" fill="#FFE8A3" stroke="#B88214" stroke-width="2.2" stroke-opacity="0.35"/>
+    <!-- Floating Soft Plus Cross -->
+    <g transform="translate(176, 134) rotate(10)">
+      <circle cx="34" cy="34" r="32" fill="#FFFFFF" fill-opacity="0.85" stroke="#3B66F5" stroke-width="2.5" stroke-opacity="0.35"/>
+      <path d="M34 20V48M20 34H48" stroke="#3B66F5" stroke-width="5" stroke-linecap="round" stroke-opacity="0.55"/>
+    </g>
+  </g>
+
+  <!-- Bottom-Right Health Motif: Friendly Cellular / Immunity Ring & Care Sparkles -->
+  <g opacity="0.58" transform="translate(1315, 715)">
+    <circle cx="128" cy="126" r="78" fill="#EFE8FF" stroke="#7A5AF8" stroke-width="2.5" stroke-dasharray="10 8" stroke-opacity="0.4"/>
+    <circle cx="128" cy="126" r="48" fill="#FFFFFF" fill-opacity="0.8" stroke="#3B66F5" stroke-width="2.5" stroke-opacity="0.35"/>
+    <!-- Heart + Cross Core -->
+    <path d="M128 108V144M110 126H146" stroke="#E04F70" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.55"/>
+    <!-- Orbiting Wellness Dots -->
+    <circle cx="62" cy="84" r="13" fill="#A8F5D8" stroke="#158763" stroke-width="2" stroke-opacity="0.35"/>
+    <circle cx="196" cy="92" r="11" fill="#FFE066" stroke="#B88214" stroke-width="2" stroke-opacity="0.35"/>
+    <circle cx="84" cy="194" r="9" fill="#FF9EB1"/>
+  </g>
+
+  <!-- Subtle Mid-Edge Medical Plus Accents -->
+  <g opacity="0.38" stroke="#3B66F5" stroke-width="3.5" stroke-linecap="round">
+    <path d="M88 470V492M77 481H99"/>
+    <path d="M1505 455V477M1494 466H1516"/>
+  </g>
+</svg>
