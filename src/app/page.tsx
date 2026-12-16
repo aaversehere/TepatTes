@@ -2121,33 +2121,186 @@ export default function SenyapWebApp() {
   }
 
   // =========================================================================
-  // 2. TAMPILAN UTAMA PENGGUNA SETELAH LOGIN (Tanpa Sidebar + Floating Capsule)
+  // 2. TAMPILAN UTAMA PENGGUNA SETELAH LOGIN (Floating Vertical Pill Rail V35)
   // =========================================================================
+  const activeTabBreadcrumbLabel: Record<typeof activeTab, string> = {
+    KUESIONER: 'Kuesioner',
+    CHECKIN: 'Check-In Adaptif',
+    VIDEO: 'Video Edukasi',
+    MODUL: 'Materi Bacaan',
+    KUIS: 'Kuis Pemahaman',
+    CHATBOT: 'Konsultasi AI',
+  };
+
   return (
     <div className="sanctuary-app">
-      {/* HEADER ATAS BERSIH & TENANG */}
-      <header className="sanctuary-header">
-        <div className="sanctuary-header-inner">
+      {/* FLOATING VERTICAL PILL NAVIGATION RAIL (DESKTOP >= 860px, DASHBOARD V35 STYLE) */}
+      <aside className="vertical-pill-rail" aria-label="Floating vertical navigation rail">
+        <div className="rail-top-group">
           <button
             type="button"
-            className="brand-home-trigger"
+            className="rail-brand-btn"
             onClick={() => setActiveTab('KUESIONER')}
-            title="Kembali ke halaman awal program"
+            aria-label="Beranda TepatTes"
           >
             <TepatTesLogo size={36} />
-            <div className="brand-title-wrap">
-              <div className="brand-name-row">
-                <span className="brand-name-text">TepatTes</span>
-                <span
-                  className={`${currentUser.groupAllocation === 'CONTROL' ? 'pill slate' : 'pill teal'} hide-on-mobile`}
-                  style={{ height: 21, fontSize: 10.5, padding: '0 8px' }}
-                >
-                  {currentUser.groupAllocation === 'CONTROL' ? 'Kontrol X=0' : 'Intervensi X=1'}
-                </span>
-              </div>
-              <span className="brand-tagline-text">aman · jelas · mandiri</span>
-            </div>
+            <span className="rail-tooltip">TepatTes</span>
           </button>
+
+          <div className="rail-divider" />
+
+          <nav className="rail-nav-list" aria-label="Menu utama 6 tugas">
+            <button
+              type="button"
+              className={`rail-item-btn ${activeTab === 'KUESIONER' ? 'active' : ''}`}
+              onClick={() => setActiveTab('KUESIONER')}
+              aria-label="Kuesioner"
+              aria-current={activeTab === 'KUESIONER' ? 'page' : undefined}
+            >
+              <IconSurvey size={19} active={activeTab === 'KUESIONER'} />
+              {questionnaireSubmitted && <span className="rail-status-dot" />}
+              <span className="rail-tooltip">
+                <span>Kuesioner</span>
+                {questionnaireSubmitted && <span className="rail-tooltip-tag">Selesai</span>}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`rail-item-btn ${activeTab === 'CHECKIN' ? 'active' : ''}`}
+              onClick={() => setActiveTab('CHECKIN')}
+              aria-label="Check-In Adaptif"
+              aria-current={activeTab === 'CHECKIN' ? 'page' : undefined}
+            >
+              <IconCheckInPulse size={19} active={activeTab === 'CHECKIN'} />
+              {currentUser.groupAllocation === 'CONTROL' && (
+                <span className="rail-lock-badge">
+                  <Lock size={9} />
+                </span>
+              )}
+              <span className="rail-tooltip">
+                <span>Check-In Adaptif</span>
+                {currentUser.groupAllocation === 'CONTROL' && (
+                  <span className="rail-tooltip-tag">Terkunci</span>
+                )}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`rail-item-btn ${activeTab === 'VIDEO' ? 'active' : ''}`}
+              onClick={() => setActiveTab('VIDEO')}
+              aria-label="Video Edukasi"
+              aria-current={activeTab === 'VIDEO' ? 'page' : undefined}
+            >
+              <IconVideoPlay size={19} active={activeTab === 'VIDEO'} />
+              {currentUser.groupAllocation === 'CONTROL' && (
+                <span className="rail-lock-badge">
+                  <Lock size={9} />
+                </span>
+              )}
+              <span className="rail-tooltip">
+                <span>Video Edukasi (28 Ep)</span>
+                {currentUser.groupAllocation === 'CONTROL' && (
+                  <span className="rail-tooltip-tag">Terkunci</span>
+                )}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`rail-item-btn ${activeTab === 'MODUL' ? 'active' : ''}`}
+              onClick={() => setActiveTab('MODUL')}
+              aria-label="Materi Bacaan"
+              aria-current={activeTab === 'MODUL' ? 'page' : undefined}
+            >
+              <IconLibrary size={19} active={activeTab === 'MODUL'} />
+              <span className="rail-tooltip">Materi Bacaan</span>
+            </button>
+
+            <button
+              type="button"
+              className={`rail-item-btn ${activeTab === 'KUIS' ? 'active' : ''}`}
+              onClick={() => setActiveTab('KUIS')}
+              aria-label="Kuis Pemahaman"
+              aria-current={activeTab === 'KUIS' ? 'page' : undefined}
+            >
+              <IconQuizCheck size={19} active={activeTab === 'KUIS'} />
+              <span className="rail-tooltip">Kuis Pemahaman</span>
+            </button>
+
+            <button
+              type="button"
+              className={`rail-item-btn ${activeTab === 'CHATBOT' ? 'active' : ''}`}
+              onClick={() => setActiveTab('CHATBOT')}
+              aria-label="Konsultasi AI"
+              aria-current={activeTab === 'CHATBOT' ? 'page' : undefined}
+            >
+              <IconConsult size={19} active={activeTab === 'CHATBOT'} />
+              <span className="rail-tooltip">Konsultasi AI</span>
+            </button>
+          </nav>
+        </div>
+
+        <div className="rail-bottom-group">
+          <div className="rail-divider" />
+
+          <button
+            type="button"
+            className="rail-item-btn"
+            onClick={toggleTheme}
+            aria-label="Ganti Tema"
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <span className="rail-tooltip">
+              {theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="rail-item-btn danger-hover"
+            onClick={handleLogout}
+            aria-label="Keluar Akun"
+          >
+            <LogOut size={18} />
+            <span className="rail-tooltip">Keluar Akun</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* HEADER ATAS MODERN DENGAN BREADCRUMB (GAYA CLINIQ / V35) */}
+      <header className="sanctuary-header">
+        <div className="sanctuary-header-inner">
+          <div className="header-breadcrumb-bar">
+            <span className="mobile-only-brand-logo">
+              <TepatTesLogo size={32} />
+            </span>
+
+            <div className="header-breadcrumb-pill">
+              <button
+                type="button"
+                className="breadcrumb-root-btn"
+                onClick={() => setActiveTab('KUESIONER')}
+              >
+                <span className="breadcrumb-root-dot" />
+                <span>TepatTes</span>
+              </button>
+              <span className="breadcrumb-sep" aria-hidden="true">
+                <ChevronRight size={14} />
+              </span>
+              <span className="breadcrumb-active-label">
+                {activeTabBreadcrumbLabel[activeTab]}
+              </span>
+            </div>
+
+            <span
+              className={`${currentUser.groupAllocation === 'CONTROL' ? 'pill slate' : 'pill teal'} hide-on-mobile`}
+              style={{ height: 24, fontSize: 11, padding: '0 10px' }}
+            >
+              {currentUser.groupAllocation === 'CONTROL' ? 'Kontrol X=0' : 'Intervensi X=1'}
+            </span>
+          </div>
 
           <div className="header-session-strip">
             <span className="session-user-chip hide-on-mobile" title="ID Samaran Aktif">
@@ -2189,7 +2342,7 @@ export default function SenyapWebApp() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="circle-icon-btn"
+              className="circle-icon-btn mobile-only-header-btn"
               title={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
               aria-label="Ganti Tema"
             >
@@ -2199,7 +2352,7 @@ export default function SenyapWebApp() {
             <button
               type="button"
               onClick={handleLogout}
-              className="circle-icon-btn"
+              className="circle-icon-btn mobile-only-header-btn"
               title="Keluar dari sesi akun"
               aria-label="Keluar Akun"
             >
@@ -3820,8 +3973,8 @@ export default function SenyapWebApp() {
             <IconCheckInPulse size={17} active={activeTab === 'CHECKIN'} />
             <span>Check-In</span>
             {currentUser.groupAllocation === 'CONTROL' && (
-              <span className="capsule-nav-lock hide-on-mobile" title="Khusus Intervensi">
-                <Lock size={11} />
+              <span className="rail-lock-badge" title="Khusus Intervensi" style={{ top: 3, bottom: 'auto', right: 3 }}>
+                <Lock size={8} />
               </span>
             )}
           </button>
@@ -3834,8 +3987,8 @@ export default function SenyapWebApp() {
             <IconVideoPlay size={17} active={activeTab === 'VIDEO'} />
             <span>Video</span>
             {currentUser.groupAllocation === 'CONTROL' && (
-              <span className="capsule-nav-lock hide-on-mobile" title="Dikunci untuk Kelompok Kontrol">
-                <Lock size={11} />
+              <span className="rail-lock-badge" title="Dikunci untuk Kelompok Kontrol" style={{ top: 3, bottom: 'auto', right: 3 }}>
+                <Lock size={8} />
               </span>
             )}
           </button>

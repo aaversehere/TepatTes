@@ -388,7 +388,7 @@ table,
 }
 
 /* =========================================================================
-   2. SIDEBAR-FREE SANCTUARY APP SHELL & HEADER (DESKTOP & MOBILE)
+   2. FLOATING VERTICAL PILL RAIL SHELL & BREADCRUMB HEADER (DASHBOARD V35)
    ========================================================================= */
 
 .sanctuary-app {
@@ -396,6 +396,7 @@ table,
   width: 100%;
   display: flex;
   flex-direction: column;
+  padding-left: 96px;
 }
 
 .sanctuary-header {
@@ -403,18 +404,18 @@ table,
   top: 0;
   z-index: 35;
   width: 100%;
-  background: rgba(245, 247, 251, 0.86);
+  background: rgba(245, 247, 251, 0.84);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1.5px solid var(--line-soft);
 }
 
 [data-theme="dark"] .sanctuary-header {
-  background: rgba(15, 20, 32, 0.86);
+  background: rgba(16, 19, 38, 0.86);
 }
 
 .sanctuary-header-inner {
-  max-width: 1280px;
+  max-width: 1220px;
   width: 100%;
   margin: 0 auto;
   height: var(--topbar-height);
@@ -423,6 +424,74 @@ table,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+/* Modern Top Breadcrumb Pill (Cliniq / V35 Style) */
+.header-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mobile-only-brand-logo {
+  display: none;
+}
+
+.header-breadcrumb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
+}
+
+.breadcrumb-root-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.breadcrumb-root-btn:hover {
+  color: var(--accent-text);
+}
+
+.breadcrumb-root-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.breadcrumb-sep {
+  color: var(--faint);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.breadcrumb-active-label {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-home-trigger {
@@ -581,9 +650,13 @@ table,
   transform: translateY(-1px);
 }
 
+.mobile-only-header-btn {
+  display: none;
+}
+
 /* Research Context Strip under Header */
 .context-banner {
-  max-width: 1280px;
+  max-width: 1220px;
   width: calc(100% - clamp(20px, 5vw, 64px));
   margin: 12px auto 0;
   padding: 9px 16px;
@@ -607,9 +680,9 @@ table,
 .sanctuary-main {
   flex: 1;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1220px;
   margin: 0 auto;
-  padding: 16px clamp(12px, 2.5vw, 32px) calc(104px + env(safe-area-inset-bottom, 0px));
+  padding: 18px clamp(16px, 2.5vw, 32px) 32px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -718,113 +791,310 @@ table,
 }
 
 /* =========================================================================
-   3. FULL-RATIO 6-MENU FLOATING CAPSULE NAVIGATOR (LAPTOP & HP)
+   3. FLOATING VERTICAL PILL NAVIGATION RAIL (DESKTOP) & MOBILE BOTTOM DOCK
    ========================================================================= */
 
-.floating-capsule-wrap {
+.vertical-pill-rail {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  z-index: 45;
-  display: flex;
-  justify-content: center;
-  padding: 0 clamp(8px, 2.5vw, 32px);
-  pointer-events: none;
-}
-
-.floating-capsule-nav {
-  pointer-events: auto;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  width: min(1216px, 100%);
-  padding: 7px;
+  left: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: 64px;
+  z-index: 50;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 2px solid var(--border);
-  box-shadow: var(--shadow-float);
-}
-
-[data-theme="dark"] .floating-capsule-nav {
-  background: rgba(24, 30, 56, 0.96);
-}
-
-.capsule-nav-btn {
-  position: relative;
+  background: linear-gradient(180deg, #161c38 0%, #10152b 100%);
+  border: 2px solid #2b3663;
+  box-shadow: 0 18px 40px rgba(12, 16, 36, 0.28), 3px 3px 0px #0b0e1d;
+  padding: 12px 8px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+[data-theme="dark"] .vertical-pill-rail {
+  background: linear-gradient(180deg, #1b2244 0%, #11162e 100%);
+  border-color: #46578f;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52), 3px 3px 0px #060812;
+}
+
+.rail-top-group,
+.rail-bottom-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  height: 46px;
-  padding: 0 10px;
+  width: 100%;
+}
+
+.rail-brand-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--t-hover) var(--ease-out), background var(--t-hover) ease;
+}
+
+.rail-brand-btn:hover {
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.rail-divider {
+  width: 28px;
+  height: 1.5px;
   border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 2px 0;
+}
+
+.rail-nav-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.rail-item-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
   border: 1.5px solid transparent;
   background: transparent;
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
+  color: #9aa7d1;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  transition: all var(--t-hover) var(--ease-out);
-  white-space: nowrap;
-  min-width: 0;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
+  transition: all 180ms var(--ease-out);
+  outline: none;
 }
 
-.capsule-nav-btn span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.rail-item-btn:hover,
+.rail-item-btn:focus-visible {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.11);
+  transform: translateX(1px);
 }
 
-.capsule-nav-btn:hover {
-  color: var(--text);
-  background: var(--raised);
+.rail-item-btn.active {
+  background: #3b66f5;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.34);
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(59, 102, 245, 0.45);
 }
 
-.capsule-nav-btn.active {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--border);
-  font-weight: 800;
-  box-shadow: 2px 2px 0px var(--shadow-color);
-}
-
-.capsule-nav-lock {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.72;
-}
-
-.capsule-nav-badge {
+.rail-item-btn.active::before {
+  content: '';
   position: absolute;
-  top: 6px;
-  right: 10px;
+  left: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 18px;
+  border-radius: 0 4px 4px 0;
+  background: #ffe066;
+}
+
+.rail-item-btn.danger-hover:hover {
+  background: rgba(235, 71, 110, 0.22);
+  color: #ff9eb1;
+}
+
+.rail-status-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--pop-yellow);
-  border: 1.5px solid var(--border);
+  background: #2dd4a7;
+  border: 1.5px solid #141933;
 }
 
-@media (max-width: 900px) {
+.rail-lock-badge {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #262f54;
+  color: #ffd659;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+}
+
+/* Floating Hover Tooltip Pill (Right of Icon, V35 Style) */
+.rail-tooltip {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-6px);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #141933;
+  color: #ffffff;
+  border: 1.5px solid #35437a;
+  box-shadow: 0 10px 24px rgba(12, 16, 36, 0.28);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms ease, transform 160ms var(--ease-out), visibility 150ms ease;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rail-tooltip::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  background: #141933;
+  border-left: 1.5px solid #35437a;
+  border-bottom: 1.5px solid #35437a;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.rail-item-btn:hover .rail-tooltip,
+.rail-item-btn:focus-visible .rail-tooltip,
+.rail-brand-btn:hover .rail-tooltip,
+.rail-brand-btn:focus-visible .rail-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+}
+
+.rail-tooltip-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 224, 102, 0.18);
+  color: #ffe066;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* Mobile Bottom Capsule Dock (Hidden on Desktop >= 860px, Active on < 860px) */
+.floating-capsule-wrap {
+  display: none;
+}
+
+@media (max-width: 859px) {
+  .sanctuary-app {
+    padding-left: 0;
+  }
+
+  .vertical-pill-rail {
+    display: none;
+  }
+
+  .mobile-only-brand-logo {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .mobile-only-header-btn {
+    display: inline-flex;
+  }
+
+  .sanctuary-main {
+    padding: 14px 14px calc(96px + env(safe-area-inset-bottom, 0px));
+    justify-content: flex-start;
+  }
+
+  .floating-capsule-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    display: flex;
+    justify-content: center;
+    padding: 0 8px;
+    pointer-events: none;
+  }
+
   .floating-capsule-nav {
-    border-radius: 24px;
-    padding: 6px;
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 4px;
+    width: 100%;
+    max-width: 640px;
+    padding: 6px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, #161c38 0%, #10152b 100%);
+    border: 2px solid #2b3663;
+    box-shadow: 0 16px 36px rgba(12, 16, 36, 0.34);
   }
 
   .capsule-nav-btn {
+    position: relative;
+    display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
     gap: 3px;
-    height: 54px;
+    height: 52px;
     padding: 4px 2px;
-    border-radius: 17px;
-    font-size: 11px;
+    border-radius: 16px;
+    border: 1.5px solid transparent;
+    background: transparent;
+    color: #a3b0d9;
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 160ms var(--ease-out);
+    white-space: nowrap;
+    min-width: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .capsule-nav-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .capsule-nav-btn.active {
+    background: #3b66f5;
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.3);
+    font-weight: 800;
+    box-shadow: 0 6px 14px rgba(59, 102, 245, 0.42);
+  }
+
+  .capsule-nav-badge {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2dd4a7;
+    border: 1.5px solid #141933;
   }
 }
 
@@ -840,13 +1110,22 @@ table,
     gap: 6px;
   }
 
-  .brand-home-trigger {
+  .header-breadcrumb-bar {
     gap: 7px;
-    min-width: 0;
   }
 
-  .brand-name-text {
-    font-size: 15px;
+  .header-breadcrumb-pill {
+    height: 32px;
+    padding: 0 10px;
+    gap: 5px;
+  }
+
+  .breadcrumb-root-btn {
+    font-size: 12px;
+  }
+
+  .breadcrumb-active-label {
+    font-size: 12px;
   }
 
   .header-session-strip {
@@ -878,8 +1157,7 @@ table,
   }
 
   .sanctuary-main {
-    padding: 12px 10px calc(92px + env(safe-area-inset-bottom, 0px));
-    justify-content: flex-start;
+    padding: 12px 10px calc(90px + env(safe-area-inset-bottom, 0px));
   }
 
   .task-stage-card {
@@ -893,14 +1171,12 @@ table,
   }
 
   .floating-capsule-nav {
-    width: 100%;
     padding: 4px;
     gap: 2px;
     border-radius: 20px;
   }
 
   .capsule-nav-btn {
-    flex-direction: column;
     gap: 2px;
     height: 50px;
     padding: 3px 1px;
@@ -908,17 +1184,11 @@ table,
     font-size: 10px;
     letter-spacing: -0.02em;
   }
-
-  .capsule-nav-badge {
-    top: 4px;
-    right: 5px;
-    width: 6px;
-    height: 6px;
-  }
 }
 
 @media (max-width: 380px) {
-  .brand-name-text {
+  .breadcrumb-root-btn,
+  .breadcrumb-sep {
     display: none;
   }
 }
