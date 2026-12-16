@@ -1742,7 +1742,19 @@ export default function SenyapWebApp() {
         <div className="auth-stage">
           <div className="auth-brand-minimal">
             <TepatTesLogo size={46} />
-            <h1 className="auth-brand-name">TepatTes</h1>
+            <span className="auth-brand-name">TepatTes</span>
+          </div>
+
+          <div className="auth-hero-copy">
+            <h1 className="auth-hero-title">
+              Belajar tes HIV mandiri.{' '}
+              <br />
+              <span className="auth-hero-highlight">Tanpa dihakimi.</span>
+            </h1>
+
+            <p className="auth-hero-subtitle">
+              Ruang privat berbahasa Indonesia dengan ID samaran otomatis, pendamping AI adaptif, dan panduan langkah demi langkah.
+            </p>
           </div>
 
           <div className="auth-card">
