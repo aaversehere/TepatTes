@@ -1166,10 +1166,10 @@ export default function SenyapWebApp() {
     }, 3500);
   };
 
-  // Handler Pendaftaran dengan Username Acak Otomatis
-  const handleSignUpSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  // Handler Pendaftaran dengan Username Acak Otomatis & Pilihan Grup Langsung
+  const handleSignUpWithGroup = (targetGroup: 'INTERVENTION' | 'CONTROL') => {
     setAuthError(null);
+    setSelectedCluster(targetGroup);
 
     const trimmedPass = signupPassword.trim();
     const trimmedConfirm = signupConfirmPassword.trim();
@@ -1184,15 +1184,14 @@ export default function SenyapWebApp() {
       return;
     }
 
-    const clusterCode = selectedCluster === 'INTERVENTION' ? 'CLUSTER-INT-01' : 'CLUSTER-CTL-01';
+    const clusterCode = targetGroup === 'INTERVENTION' ? 'CLUSTER-INT-01' : 'CLUSTER-CTL-01';
     const userData = {
       name: randomUsername,
       token: randomUsername,
-      groupAllocation: selectedCluster,
+      groupAllocation: targetGroup,
       clusterCode,
     };
 
-    // Simpan ke daftar akun terdaftar di localStorage
     try {
       const existingRaw = localStorage.getItem('senyap_registered_accounts');
       const accounts = existingRaw ? JSON.parse(existingRaw) : [];
@@ -1201,7 +1200,7 @@ export default function SenyapWebApp() {
         displayName: randomUsername,
         password: trimmedPass,
         token: randomUsername,
-        groupAllocation: selectedCluster,
+        groupAllocation: targetGroup,
         clusterCode,
       });
       localStorage.setItem('senyap_registered_accounts', JSON.stringify(accounts));
@@ -1213,11 +1212,9 @@ export default function SenyapWebApp() {
     setIsAuthenticated(true);
     localStorage.setItem('senyap_user', JSON.stringify(userData));
 
-    // Bersihkan data kuesioner/jawaban lama agar user baru selalu mulai dari kondisi bersih
     localStorage.removeItem('senyap_questionnaire_submission');
     localStorage.removeItem('senyap_answers');
 
-    // Reset state kuesioner ke kondisi bersih
     const cleanAnswers: Record<string, number> = {};
     questionnaireSeed.constructs.forEach((c) => {
       c.items.forEach((item) => {
@@ -1227,12 +1224,11 @@ export default function SenyapWebApp() {
     setAnswers(cleanAnswers);
     setDemographics({ measurementPhase: '', age: '', gender: '', grade: '', priorHivInfo: '', sharedDevice: '' });
     setQuestionnaireSubmitted(false);
+    setSurveyStep(0);
 
-    // Siapkan loginUsername jika nanti pengguna logout
     setLoginUsername(randomUsername);
     setActiveTab('KUESIONER');
 
-    // Sinkronkan pendaftaran akun baru ke API backend & Supabase
     void fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1240,39 +1236,36 @@ export default function SenyapWebApp() {
         action: 'SIGN_UP',
         customToken: randomUsername,
         password: trimmedPass,
-        groupAllocation: selectedCluster,
+        groupAllocation: targetGroup,
       }),
     }).catch(() => {});
 
     showToast(
-      `Akun ${randomUsername} berhasil dibuat sebagai ${
-        selectedCluster === 'INTERVENTION' ? 'Kelompok Intervensi (X=1)' : 'Kelompok Kontrol (X=0)'
-      }!`
+      `Masuk sebagai ${targetGroup === 'INTERVENTION' ? 'Intervention Group' : 'Control Group'} (${randomUsername})`
     );
   };
 
-  // Handler Masuk dengan Username Acak & Password (Lokal + Verifikasi Supabase)
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Handler Masuk dengan ID & Pilihan Grup Langsung (Lokal + Verifikasi Supabase)
+  const handleLoginWithGroup = async (targetGroup: 'INTERVENTION' | 'CONTROL') => {
     setAuthError(null);
+    setSelectedCluster(targetGroup);
 
     const trimmedUser = loginUsername.trim();
     const trimmedPass = loginPassword.trim();
 
     if (!trimmedUser) {
-      setAuthError('Silakan masukkan nama pengguna acak Anda.');
+      setAuthError('Masukkan ID akun terlebih dahulu.');
       return;
     }
     if (!trimmedPass) {
-      setAuthError('Silakan masukkan kata sandi Anda.');
+      setAuthError('Masukkan kata sandi terlebih dahulu.');
       return;
     }
 
-    // Periksa kecocokan akun di LocalStorage terlebih dahulu
     let matched = false;
     let displayName = trimmedUser;
-    let matchedAllocation: 'INTERVENTION' | 'CONTROL' = 'INTERVENTION';
-    let matchedCluster = 'CLUSTER-INT-01';
+    let matchedAllocation: 'INTERVENTION' | 'CONTROL' = targetGroup;
+    let matchedCluster = targetGroup === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01';
 
     try {
       const existingRaw = localStorage.getItem('senyap_registered_accounts');
@@ -1294,12 +1287,10 @@ export default function SenyapWebApp() {
           if (acc.password === trimmedPass) {
             matched = true;
             displayName = acc.displayName;
-            matchedAllocation = acc.groupAllocation === 'CONTROL' ? 'CONTROL' : 'INTERVENTION';
-            matchedCluster =
-              acc.clusterCode ||
-              (matchedAllocation === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01');
+            matchedAllocation = targetGroup;
+            matchedCluster = targetGroup === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01';
           } else {
-            setAuthError('Kata sandi yang Anda masukkan salah.');
+            setAuthError('Kata sandi salah.');
             return;
           }
         }
@@ -1308,7 +1299,6 @@ export default function SenyapWebApp() {
       // ignore
     }
 
-    // Jika belum ada di perangkat lokal, cek ke API Backend / Supabase
     if (!matched) {
       try {
         const res = await fetch('/api/state', {
@@ -1325,22 +1315,15 @@ export default function SenyapWebApp() {
           if (data.participant) {
             matched = true;
             displayName = data.participant.token || trimmedUser;
-            matchedAllocation =
-              data.participant.groupAllocation === 'CONTROL'
-                ? 'CONTROL'
-                : 'INTERVENTION';
-            matchedCluster =
-              data.participant.clusterCode ||
-              (matchedAllocation === 'CONTROL'
-                ? 'CLUSTER-CTL-01'
-                : 'CLUSTER-INT-01');
+            matchedAllocation = targetGroup;
+            matchedCluster = targetGroup === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01';
           }
         } else if (res.status === 401) {
-          setAuthError('Kata sandi yang Anda masukkan salah.');
+          setAuthError('Kata sandi salah.');
           return;
         }
       } catch {
-        // Fallback offline jika server tidak terjangkau
+        // Fallback offline
       }
     }
 
@@ -1360,7 +1343,9 @@ export default function SenyapWebApp() {
     setIsAuthenticated(true);
     localStorage.setItem('senyap_user', JSON.stringify(userData));
     setActiveTab('KUESIONER');
-    showToast(`Selamat datang kembali, ${displayName}!`);
+    showToast(
+      `Masuk sebagai ${matchedAllocation === 'INTERVENTION' ? 'Intervention Group' : 'Control Group'} (${displayName})`
+    );
   };
 
   const handleLogout = () => {
@@ -1727,92 +1712,43 @@ export default function SenyapWebApp() {
   }, [messages]);
 
   // =========================================================================
-  // 1. TAMPILAN JIKA PENGGUNA BELUM LOGIN (Full-Screen Centered Sanctuary Auth)
+  // 1. TAMPILAN JIKA PENGGUNA BELUM LOGIN (Minimalist Single-Viewport Auth)
   // =========================================================================
   if (!isAuthenticated) {
     return (
       <div className="auth-sanctuary">
-        {/* Topbar Ringan di Layar Penuh */}
         <header className="auth-topbar">
-          <div className="auth-topbar-kicker">
-            <span className="auth-topbar-dot" />
-            <span>TepatTes · Ruang Edukasi & Skrining Mandiri Remaja</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsStealthMode(true)}
+            className="disguise-pill-btn"
+            title="Sembunyikan layar"
+          >
+            <IconStealth size={14} />
+            <span>Sembunyikan</span>
+          </button>
 
-          <div className="auth-topbar-actions">
-            <button
-              type="button"
-              onClick={() => setIsPrivacyModalOpen(true)}
-              className="privacy-quick-btn"
-            >
-              <Shield size={14} />
-              <span>Privasi Singkat</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsStealthMode(true)}
-              className="disguise-pill-btn"
-              title="Sembunyikan layar ke catatan pelajaran Biologi"
-            >
-              <IconStealth size={14} />
-              <span>Sembunyikan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="theme-toggle-btn"
-              title="Ganti Tema Terang/Gelap"
-            >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-              <span className="hide-on-mobile">{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="theme-toggle-btn"
+            title="Ganti Tema Terang/Gelap"
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            <span className="hide-on-mobile">{theme === 'dark' ? 'Terang' : 'Gelap'}</span>
+          </button>
         </header>
 
-        {/* Panggung Tengah: Logo Terpusat + Kartu Autentikasi Bersih */}
         <div className="auth-stage">
-          <div className="auth-hero-center">
-            <div className="auth-logo-crest">
-              <TepatTesLogo size={68} />
-            </div>
-
-            <div className="auth-eyebrow-pill">
-              <span>Adaptif · Aman · Mandiri</span>
-            </div>
-
-            <h1 className="auth-hero-title">
-              Belajar tes HIV mandiri.{' '}
-              <span className="auth-hero-highlight">Tanpa dihakimi.</span>
-            </h1>
-
-            <p className="auth-hero-subtitle">
-              Ruang privat berbahasa Indonesia dengan ID samaran otomatis, pendamping AI adaptif, dan panduan langkah demi langkah.
-            </p>
-
-            <div className="auth-trust-row">
-              <span className="auth-trust-pill" style={{ background: 'var(--mint-pop)', color: '#073b2a' }}>
-                <IconShieldLock size={14} />
-                <span>Tanpa Nama Asli</span>
-              </span>
-              <span className="auth-trust-pill" style={{ background: 'var(--lemon-pop)', color: '#2b1d02' }}>
-                <Lock size={13} />
-                <span>Enkripsi AES-256</span>
-              </span>
-              <span className="auth-trust-pill" style={{ background: 'var(--lilac-pop)', color: '#291563' }}>
-                <BookOpen size={13} />
-                <span>Rujukan WHO & Kemenkes</span>
-              </span>
-            </div>
+          <div className="auth-brand-minimal">
+            <TepatTesLogo size={46} />
+            <h1 className="auth-brand-name">TepatTes</h1>
           </div>
 
-          {/* Kartu Autentikasi Utama */}
           <div className="auth-card">
-            {/* Segmented Switch: Buat ID Baru vs Sudah Punya ID */}
             <div
               className="segmented"
-              style={{ width: '100%', marginBottom: 20, display: 'flex' }}
+              style={{ width: '100%', marginBottom: 16, display: 'flex' }}
             >
               <button
                 type="button"
@@ -1823,7 +1759,7 @@ export default function SenyapWebApp() {
                   setAuthError(null);
                 }}
               >
-                Buat ID Anonim
+                Daftar ID
               </button>
               <button
                 type="button"
@@ -1834,20 +1770,20 @@ export default function SenyapWebApp() {
                   setAuthError(null);
                 }}
               >
-                Sudah Punya ID
+                Masuk
               </button>
             </div>
 
             {authError && (
               <div
                 style={{
-                  padding: '11px 14px',
+                  padding: '10px 13px',
                   borderRadius: 'var(--radius-control)',
                   background: 'var(--pill-negative-bg)',
                   color: 'var(--pill-negative-ink)',
-                  fontSize: 13,
+                  fontSize: 12.5,
                   fontWeight: 700,
-                  marginBottom: 16,
+                  marginBottom: 14,
                   border: '1.5px solid var(--pill-negative-border)',
                   display: 'flex',
                   alignItems: 'center',
@@ -1860,169 +1796,69 @@ export default function SenyapWebApp() {
             )}
 
             {authTab === 'SIGNUP' ? (
-              <form onSubmit={handleSignUpSubmit} style={{ display: 'grid', gap: 16 }}>
-                {/* Tiket ID Samaran Otomatis */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSignUpWithGroup('INTERVENTION');
+                }}
+                style={{ display: 'grid', gap: 14 }}
+              >
                 <div>
-                  <div
+                  <label
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: 8,
-                      gap: 8,
+                      display: 'block',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: 'var(--muted)',
+                      marginBottom: 6,
                     }}
                   >
-                    <label
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 800,
-                        color: 'var(--text)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <Lock size={14} color="var(--accent)" />
-                      <span>ID Samaran Otomatis Kamu</span>
-                    </label>
-                    <span className="pill pos" style={{ height: 22, fontSize: 11 }}>
-                      100% Anonim
-                    </span>
-                  </div>
+                    ID Anonim
+                  </label>
 
                   <div className="auth-id-ticket">
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
-                        Simpan kode ini untuk masuk kembali:
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 21,
-                          fontWeight: 800,
-                          color: 'var(--text)',
-                          fontFamily: 'var(--font-code)',
-                          letterSpacing: '0.02em',
-                        }}
-                      >
-                        {randomUsername || 'Membuat ID...'}
-                      </span>
-                    </div>
+                    <span
+                      style={{
+                        fontSize: 17,
+                        fontWeight: 800,
+                        color: 'var(--text)',
+                        fontFamily: 'var(--font-code)',
+                        letterSpacing: '0.02em',
+                      }}
+                    >
+                      {randomUsername || '...'}
+                    </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <button
                         type="button"
                         onClick={handleCopyUsername}
                         className="btn"
-                        style={{ height: 34, padding: '0 12px', fontSize: 12 }}
-                        title="Salin ID samaran"
+                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
+                        title="Salin ID"
                       >
                         {isCopied ? (
-                          <Check size={14} color="var(--positive)" />
+                          <Check size={13} color="var(--positive)" />
                         ) : (
-                          <Copy size={14} />
+                          <Copy size={13} />
                         )}
-                        <span>{isCopied ? 'Tersalin' : 'Salin ID'}</span>
+                        <span>{isCopied ? 'Tersalin' : 'Salin'}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleRegenerateUsername}
                         className="btn"
-                        style={{ height: 34, padding: '0 11px', fontSize: 12 }}
-                        title="Buat kombinasi ID samaran baru"
+                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
+                        title="Acak ID baru"
                       >
-                        <RotateCcw size={14} />
+                        <RotateCcw size={13} />
                         <span>Acak</span>
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Pilihan Alokasi Klaster Penelitian */}
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: 8,
-                    }}
-                  >
-                    <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
-                      Kelompok Program Penelitian
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontFamily: 'var(--font-code)',
-                        color: 'var(--muted)',
-                        fontWeight: 700,
-                      }}
-                    >
-                      Kohort N = 130
-                    </span>
-                  </div>
-
-                  <div className="auth-cluster-grid">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCluster('INTERVENTION')}
-                      className={`auth-cluster-card ${
-                        selectedCluster === 'INTERVENTION' ? 'active' : ''
-                      }`}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          width: '100%',
-                          gap: 6,
-                        }}
-                      >
-                        <span style={{ fontWeight: 800, fontSize: 13 }}>
-                          Intervensi Adaptif
-                        </span>
-                        <span className="pill teal" style={{ height: 20, fontSize: 10.5, padding: '0 8px' }}>
-                          X = 1
-                        </span>
-                      </div>
-                      <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
-                        Video 28 Episode, JITAI (DP1–DP3), Kuis, Chatbot AI & Bantuan
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCluster('CONTROL')}
-                      className={`auth-cluster-card ${
-                        selectedCluster === 'CONTROL' ? 'active' : ''
-                      }`}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          width: '100%',
-                          gap: 6,
-                        }}
-                      >
-                        <span style={{ fontWeight: 800, fontSize: 13 }}>
-                          Kelompok Kontrol
-                        </span>
-                        <span className="pill slate" style={{ height: 20, fontSize: 10.5, padding: '0 8px' }}>
-                          X = 0
-                        </span>
-                      </div>
-                      <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
-                        Kuesioner, Modul & Kuis, Chatbot AI & Bantuan (Tanpa Video)
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Baris Kata Sandi dengan Toggle Lihat */}
                 <div className="auth-password-row">
                   <div>
                     <div
@@ -2034,7 +1870,7 @@ export default function SenyapWebApp() {
                       }}
                     >
                       <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
-                        Buat Kata Sandi
+                        Kata Sandi
                       </label>
                       <button
                         type="button"
@@ -2059,7 +1895,7 @@ export default function SenyapWebApp() {
                     <input
                       type={showAuthPassword ? 'text' : 'password'}
                       className="input-field"
-                      placeholder="Minimal 4 karakter"
+                      placeholder="Min. 4 karakter"
                       value={signupPassword}
                       onChange={(e) => setSignupPassword(e.target.value)}
                       autoComplete="new-password"
@@ -2077,12 +1913,12 @@ export default function SenyapWebApp() {
                         marginBottom: 6,
                       }}
                     >
-                      Ulangi Kata Sandi
+                      Ulangi Sandi
                     </label>
                     <input
                       type={showAuthPassword ? 'text' : 'password'}
                       className="input-field"
-                      placeholder="Ketik ulang sandi"
+                      placeholder="Ulangi sandi"
                       value={signupConfirmPassword}
                       onChange={(e) => setSignupConfirmPassword(e.target.value)}
                       autoComplete="new-password"
@@ -2091,41 +1927,55 @@ export default function SenyapWebApp() {
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  className="btn primary"
-                  style={{ height: 46, fontSize: 15, marginTop: 4, width: '100%' }}
-                >
-                  <IconShieldLock size={17} />
-                  <span>Mulai dengan ID Anonim Ini</span>
-                </button>
+                <div className="auth-action-stack">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    style={{ height: 44, fontSize: 14, width: '100%' }}
+                    onClick={() => handleSignUpWithGroup('INTERVENTION')}
+                  >
+                    <span>Login as Intervention Group</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ height: 44, fontSize: 14, width: '100%' }}
+                    onClick={() => handleSignUpWithGroup('CONTROL')}
+                  >
+                    <span>Login as Control Group</span>
+                  </button>
+                </div>
               </form>
             ) : (
-              <form onSubmit={handleLoginSubmit} style={{ display: 'grid', gap: 16 }}>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleLoginWithGroup('INTERVENTION');
+                }}
+                style={{ display: 'grid', gap: 14 }}
+              >
                 <div>
                   <label
                     style={{
                       display: 'block',
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: 700,
                       color: 'var(--muted)',
                       marginBottom: 6,
                     }}
                   >
-                    ID Akun Anonim Kamu
+                    ID Akun
                   </label>
                   <input
                     type="text"
                     className="input-field"
-                    placeholder="Contoh: Sahabat-4829 atau ID-REMAJA-001"
+                    placeholder="Contoh: Cahaya-4185"
                     value={loginUsername}
                     onChange={(e) => setLoginUsername(e.target.value)}
                     autoComplete="username"
                     required
                   />
-                  <p style={{ margin: '5px 0 0', fontSize: 11.5, color: 'var(--faint)' }}>
-                    Masukkan kode samaran yang kamu simpan saat mendaftar pertama kali.
-                  </p>
                 </div>
 
                 <div>
@@ -2137,7 +1987,7 @@ export default function SenyapWebApp() {
                       marginBottom: 6,
                     }}
                   >
-                    <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+                    <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
                       Kata Sandi
                     </label>
                     <button
@@ -2147,7 +1997,7 @@ export default function SenyapWebApp() {
                         background: 'none',
                         border: 0,
                         padding: 0,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: 700,
                         color: 'var(--accent-text)',
                         cursor: 'pointer',
@@ -2156,14 +2006,14 @@ export default function SenyapWebApp() {
                         gap: 4,
                       }}
                     >
-                      {showAuthPassword ? <EyeOff size={13} /> : <Eye size={13} />}
-                      <span>{showAuthPassword ? 'Sembunyikan' : 'Lihat'}</span>
+                      {showAuthPassword ? <EyeOff size={12} /> : <Eye size={12} />}
+                      <span>{showAuthPassword ? 'Tutup' : 'Lihat'}</span>
                     </button>
                   </div>
                   <input
                     type={showAuthPassword ? 'text' : 'password'}
                     className="input-field"
-                    placeholder="Masukkan kata sandi akunmu"
+                    placeholder="Masukkan kata sandi"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     autoComplete="current-password"
@@ -2171,111 +2021,29 @@ export default function SenyapWebApp() {
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  className="btn primary"
-                  style={{ height: 46, fontSize: 15, marginTop: 4, width: '100%' }}
-                >
-                  <span>Masuk ke Ruang Belajar</span>
-                  <ChevronRight size={16} />
-                </button>
+                <div className="auth-action-stack">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    style={{ height: 44, fontSize: 14, width: '100%' }}
+                    onClick={() => void handleLoginWithGroup('INTERVENTION')}
+                  >
+                    <span>Login as Intervention Group</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ height: 44, fontSize: 14, width: '100%' }}
+                    onClick={() => void handleLoginWithGroup('CONTROL')}
+                  >
+                    <span>Login as Control Group</span>
+                  </button>
+                </div>
               </form>
             )}
           </div>
         </div>
-
-        {/* Catatan Etika & Privasi Bawah */}
-        <footer className="auth-footer-note">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <Lock size={12} />
-            <span>Perlindungan Privasi UU PDP No. 27/2022 · Boleh berhenti kapan saja</span>
-          </span>
-        </footer>
-
-        {/* Modal Privasi Singkat (Juga Dapat Dibuka dari Halaman Login) */}
-        {isPrivacyModalOpen && (
-          <div
-            className="module-modal-overlay"
-            onClick={() => setIsPrivacyModalOpen(false)}
-          >
-            <div
-              className="module-modal-content"
-              style={{ maxWidth: 560 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div
-                style={{
-                  padding: '18px 24px',
-                  borderBottom: '1.5px solid var(--line-soft)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  background: 'var(--raised)',
-                }}
-              >
-                <div>
-                  <span className="eyebrow-label" style={{ marginBottom: 4 }}>
-                    Privasi Tanpa Jargon
-                  </span>
-                  <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
-                    Bagaimana privasimu dijaga di TepatTes?
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsPrivacyModalOpen(false)}
-                  className="circle-icon-btn"
-                  aria-label="Tutup"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <div style={{ padding: '22px 24px', display: 'grid', gap: 14, overflowY: 'auto' }}>
-                <div className="panel tint-teal" style={{ padding: '14px 16px', boxShadow: 'none' }}>
-                  <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
-                    1. Tanpa Nama Asli, Nomor HP, atau NISN
-                  </div>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
-                    Kamu hanya memakai kode samaran acak (seperti <code>Sahabat-4829</code>). Sistem juga menyaring otomatis bila kamu tidak sengaja mengetik identitas pribadi di ruang konsultasi.
-                  </p>
-                </div>
-                <div className="panel tint-amber" style={{ padding: '14px 16px', boxShadow: 'none' }}>
-                  <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
-                    2. Tombol Darurat &ldquo;Sembunyikan&rdquo; 1-Klik
-                  </div>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
-                    Jika ada orang lain mendekat saat kamu memakai HP/laptop bersama, klik <strong>Sembunyikan</strong> di kanan atas untuk mengubah layar & judul tab menjadi catatan pelajaran Biologi SMA. Catatan: fitur ini menyamarkan layar aktif, namun tidak menghapus riwayat browser perangkatmu.
-                  </p>
-                </div>
-                <div className="panel tint-cobalt" style={{ padding: '14px 16px', boxShadow: 'none' }}>
-                  <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
-                    3. Sukarela & Bukan Pengganti Diagnosis Dokter
-                  </div>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
-                    Seluruh materi mengacu pada pedoman resmi WHO & Kemenkes RI untuk edukasi skrining mandiri HIVST. Hasil skrining reaktif selalu membutuhkan tes konfirmasi di Puskesmas/PKPR atau rumah sakit.
-                  </p>
-                </div>
-              </div>
-              <div
-                style={{
-                  padding: '14px 24px',
-                  borderTop: '1.5px solid var(--line-soft)',
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  background: 'var(--raised)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsPrivacyModalOpen(false)}
-                  className="btn primary"
-                >
-                  Mengerti, Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Mode Samaran dari Halaman Login */}
         {isStealthMode && (

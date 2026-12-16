@@ -245,7 +245,7 @@ table,
 }
 
 /* =========================================================================
-   1. FULL-SCREEN CENTERED AUTHENTICATION SANCTUARY (LOGO CENTERED, NON-SLOP)
+   1. MINIMALIST SINGLE-VIEWPORT AUTHENTICATION (CLEAN & ANTI-SLOP)
    ========================================================================= */
 
 .auth-sanctuary {
@@ -253,8 +253,7 @@ table,
   width: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 18px clamp(16px, 3vw, 40px) 24px;
+  padding: 16px clamp(14px, 3vw, 32px);
   position: relative;
 }
 
@@ -264,36 +263,7 @@ table,
   margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.auth-topbar-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1.5px solid var(--border);
-  box-shadow: var(--shadow-xs);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.auth-topbar-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.auth-topbar-actions {
-  display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -304,206 +274,65 @@ table,
   align-items: center;
   justify-content: center;
   width: 100%;
-  max-width: 580px;
-  margin: 18px auto;
+  max-width: 430px;
+  margin: 0 auto;
+  padding-bottom: 12px;
 }
 
-.auth-hero-center {
+.auth-brand-minimal {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-bottom: 20px;
-  width: 100%;
-}
-
-.auth-logo-crest {
-  position: relative;
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px;
-  border-radius: 24px;
-  background: linear-gradient(135deg, #fff6cc 0%, #e0ebff 100%);
-  border: 2px solid var(--border);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 14px;
-  transform: rotate(-2deg);
-  transition: transform var(--t-hover) var(--ease-out);
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-[data-theme="dark"] .auth-logo-crest {
-  background: linear-gradient(135deg, #232c4d 0%, #162542 100%);
-}
-
-.auth-logo-crest:hover {
-  transform: rotate(0deg) translateY(-2px);
-}
-
-.auth-eyebrow-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border: 1.5px solid var(--border);
+.auth-brand-name {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-
-.auth-hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(26px, 3.4vw, 35px);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.16;
+  letter-spacing: -0.03em;
   color: var(--text);
-  margin: 0 0 8px;
-}
-
-.auth-hero-highlight {
-  position: relative;
-  display: inline-block;
-  color: var(--accent-text);
-  z-index: 1;
-}
-
-.auth-hero-highlight::after {
-  content: '';
-  position: absolute;
-  left: -2px;
-  right: -2px;
-  bottom: 2px;
-  height: 9px;
-  background: var(--pop-yellow);
-  border-radius: 6px;
-  z-index: -1;
-  opacity: 0.85;
-}
-
-[data-theme="dark"] .auth-hero-highlight::after {
-  background: rgba(56, 201, 185, 0.25);
-}
-
-.auth-hero-subtitle {
   margin: 0;
-  font-size: 14px;
-  color: var(--muted);
-  max-width: 46ch;
-  line-height: 1.55;
-}
-
-.auth-trust-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.auth-trust-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  border: 1.5px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-xs);
 }
 
 .auth-card {
   width: 100%;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: var(--radius-xl);
+  border-radius: 24px;
   box-shadow: var(--shadow-float);
-  padding: clamp(20px, 3.2vw, 30px);
+  padding: 22px;
 }
 
 .auth-id-ticket {
-  padding: 15px 18px;
-  border-radius: var(--radius-inner);
-  background: linear-gradient(135deg, var(--mint-card) 0%, var(--sky-card) 100%);
-  border: 2px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  height: 48px;
+  padding: 0 12px 0 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  border: 1.5px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.auth-cluster-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 520px) {
-  .auth-cluster-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.auth-cluster-card {
-  padding: 13px 14px;
-  border-radius: var(--radius-inner);
-  border: 1.5px solid var(--line-soft);
-  background: var(--raised);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  transition: all var(--t-hover) var(--ease-out);
-}
-
-.auth-cluster-card:hover {
-  border-color: var(--border);
-  transform: translateY(-1px);
-}
-
-.auth-cluster-card.active {
-  border: 2px solid var(--border);
-  background: var(--lemon-card);
-  box-shadow: var(--shadow-sm);
+  gap: 8px;
 }
 
 .auth-password-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .auth-password-row {
     grid-template-columns: 1fr;
   }
 }
 
-.auth-footer-note {
-  width: 100%;
-  max-width: 640px;
-  margin: 0 auto;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
+.auth-action-stack {
+  display: grid;
+  gap: 9px;
+  margin-top: 4px;
 }
 
 /* =========================================================================
