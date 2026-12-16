@@ -925,6 +925,15 @@ export default function SenyapWebApp() {
     setQuizSelections({});
     setQuizIndex(0);
     setQuizCompleted(false);
+    setMessages([
+      {
+        id: `init-${Date.now()}`,
+        sender: 'assistant',
+        text: 'Halo! Saya asisten pintar TepatTes. Anda dapat bertanya apa pun seputar materi kesehatan, cara penggunaan alat skrining mandiri, atau perlindungan privasi Anda. Semua percakapan di sini 100% aman dan rahasia.',
+        time: 'Baru saja',
+      },
+    ]);
+    setChatInput('');
   };
 
   // Handler Pilih Simulasi Hari
@@ -1159,6 +1168,24 @@ export default function SenyapWebApp() {
                 data.participant.covariates.sharedDevice || prev.sharedDevice,
             }));
           }
+        }
+
+        // Pulihkan riwayat obrolan terenkripsi dari Supabase jika belum dihapus layar
+        if (Array.isArray(data.participantChat) && data.participantChat.length > 0) {
+          const restoredChat = data.participantChat.map(
+            (m: { id: string; senderRole: string; content: string; createdAt?: string }) => ({
+              id: m.id,
+              sender: (m.senderRole === 'USER' ? 'user' : 'assistant') as 'user' | 'assistant',
+              text: m.content,
+              time: m.createdAt
+                ? new Date(m.createdAt).toLocaleTimeString('id-ID', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : 'Tersimpan',
+            })
+          );
+          setMessages(restoredChat);
         }
       })
       .catch(() => {});
@@ -3413,17 +3440,7 @@ export default function SenyapWebApp() {
 
               {/* Chat Container Full-Ratio */}
               <div className="panel chat-panel-shell" style={{ height: 'calc(100dvh - 235px)', minHeight: 430 }}>
-                <div
-                  style={{
-                    padding: '12px 18px',
-                    borderBottom: '2px solid var(--border)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: 'var(--surface)',
-                    gap: 8,
-                  }}
-                >
+                <div className="chat-panel-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div
                       style={{
@@ -3459,17 +3476,7 @@ export default function SenyapWebApp() {
                   </button>
                 </div>
 
-                <div
-                  style={{
-                    flex: 1,
-                    overflowY: 'auto',
-                    padding: '18px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                    background: 'rgba(255, 255, 255, 0.45)',
-                  }}
-                >
+                <div className="chat-messages-canvas">
                   {messages.map((msg) => (
                     <div
                       key={msg.id}
@@ -3498,36 +3505,10 @@ export default function SenyapWebApp() {
                     </div>
                   ))}
 
-                  {messages.length <= 1 && !chatLoading && (
-                    <div style={{ marginTop: 4 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 8 }}>
-                        Klik pertanyaan cepat:
-                      </div>
-                      <div className="chat-starter-strip">
-                        {[
-                          { q: 'Apa perbedaan HIV dan AIDS?', bg: 'var(--sky-card)' },
-                          { q: 'Kenapa OraQuick mengusap gusi?', bg: 'var(--peach-card)' },
-                          { q: 'Apa arti masa jendela 12 minggu?', bg: 'var(--lilac-card)' },
-                          { q: 'Apa yang dilakukan jika muncul 2 garis?', bg: 'var(--mint-card)' },
-                        ].map((item) => (
-                          <button
-                            key={item.q}
-                            type="button"
-                            className="chat-starter-chip"
-                            style={{ background: item.bg }}
-                            onClick={() => handleSendMessage(item.q)}
-                          >
-                            <span>{item.q}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   <div ref={chatEndRef} />
                 </div>
 
-                <div style={{ padding: '10px 14px', background: 'var(--surface)', borderTop: '1.5px solid var(--border)' }}>
+                <div className="chat-panel-footer">
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
