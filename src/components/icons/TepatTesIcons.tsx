@@ -297,3 +297,71 @@ export function IconSupportHeart({ size = 18, active = false, className = '' }: 
     </svg>
   );
 }
+
+/**
+ * 10. Ikon Check-In Adaptif JITAI (Pulse Activity Card Duotone)
+ */
+export function IconCheckInPulse({ size = 18, active = false, className = '' }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect
+        x="3.5"
+        y="4"
+        width="17"
+        height="16"
+        rx="3.8"
+        fill={active ? 'currentColor' : 'none'}
+        fillOpacity={active ? 0.18 : 0}
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M6.8 12.5H9.3L10.9 8.8L13.1 15.2L14.7 12.5H17.2"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * 11. Ikon Kuis Pemahaman Formatif (Check Badge Duotone)
+ */
+export function IconQuizCheck({ size = 18, active = false, className = '' }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="8.5"
+        fill={active ? 'currentColor' : 'none'}
+        fillOpacity={active ? 0.18 : 0}
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M8.6 12.3L10.9 14.6L15.6 9.7"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

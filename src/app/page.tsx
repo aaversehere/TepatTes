@@ -14,6 +14,7 @@ import {
   EyeOff,
   HeartHandshake,
   Info,
+  ListVideo,
   Lock,
   LogOut,
   Moon,
@@ -25,9 +26,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  IconCheckInPulse,
   IconConsult,
   IconCounselorAvatar,
   IconLibrary,
+  IconQuizCheck,
   IconShieldLock,
   IconSliders,
   IconStealth,
@@ -66,7 +69,7 @@ function renderFormattedChatText(rawText: string): React.ReactNode {
   ));
 }
 
-type AppTab = 'KUESIONER' | 'VIDEO' | 'MODUL' | 'CHATBOT' | 'BANTUAN';
+type AppTab = 'KUESIONER' | 'CHECKIN' | 'VIDEO' | 'MODUL' | 'KUIS' | 'CHATBOT';
 
 /**
  * Logo TepatTes — Adaptif | Aman | Mandiri
@@ -981,11 +984,16 @@ export default function SenyapWebApp() {
     [completedVideosMap]
   );
 
+  // State 1-Page-1-Task Wizards (Progressive Disclosure)
+  const [surveyStep, setSurveyStep] = useState<number>(0); // 0 = Demografi, 1..30 = Soal 1..30, 31 = Review & Simpan
+  const [checkinStep, setCheckinStep] = useState<number>(0); // 0 = Hari & PR, 1 = PC, 2 = SE & Submit, 3 = Hasil & TACT
+  const [videoPickerOpen, setVideoPickerOpen] = useState<boolean>(false);
+  const [activeModuleSlide, setActiveModuleSlide] = useState<number>(0);
+  const [supportModalOpen, setSupportModalOpen] = useState<boolean>(false);
+
   // Modul, Kuis Formatif & Privasi Modal State
   const [selectedModule, setSelectedModule] = useState<ModuleItem | null>(null);
   const [completedModules, setCompletedModules] = useState<Record<string, boolean>>({});
-  const [learningMode, setLearningMode] = useState<'BACAAN' | 'KUIS'>('BACAAN');
-  const [moduleCategoryFilter, setModuleCategoryFilter] = useState<string>('ALL');
   const [quizIndex, setQuizIndex] = useState<number>(0);
   const [quizSelections, setQuizSelections] = useState<Record<string, 'A' | 'B' | 'C'>>({});
   const [quizCompleted, setQuizCompleted] = useState<boolean>(false);
@@ -1486,14 +1494,17 @@ export default function SenyapWebApp() {
               time: 'Baru saja',
             },
           ]);
+          setCheckinStep(3);
           showToast(
             `Evaluasi JITAI ${dp} selesai: Kategori ${data.decision.ruleMatched} aktif!`
           );
           return;
         }
       }
+      setCheckinStep(3);
       showToast('Respons Micro-Check-In berhasil dicatat.');
     } catch {
+      setCheckinStep(3);
       showToast('Respons Micro-Check-In tersimpan secara lokal.');
     } finally {
       setCheckinSubmitting(false);
@@ -2448,589 +2459,128 @@ export default function SenyapWebApp() {
       {/* AREA KONTEN UTAMA TERPUSAT */}
       <main className="sanctuary-main">
           {/* ===============================================================
-              1. HALAMAN KUESIONER (Disajikan Langsung Setelah Login)
+              1. MENU 1: KUESIONER PENELITIAN (1 PAGE = 1 TASK WIZARD)
+                 Step 0: Demografi | Step 1..30: 1 Soal per Layar | Step 31: Simpan
              =============================================================== */}
           {activeTab === 'KUESIONER' && (
-            <div>
-              {/* BAR SIMULASI HARI */}
-              <div className="sim-day-bar">
-                <div className="sim-day-label">
-                  <IconSliders size={13} />
+            <div className="task-stage-shell">
+              {/* Top Bar Wizard Kuesioner */}
+              <div className="task-stage-topbar">
+                <div className="task-step-indicator">
+                  <IconSurvey size={15} active />
                   <span>
-                    Tahap Hari {currentUser.groupAllocation === 'CONTROL' ? '(Pre/Post)' : '(DP1–DP3)'}:
+                    {surveyStep === 0
+                      ? 'Langkah 1 · Data Dasar Responden'
+                      : surveyStep <= allOfficialQuestions.length
+                      ? `Soal ${surveyStep} dari ${allOfficialQuestions.length}`
+                      : 'Langkah Akhir · Simpan Kuesioner'}
                   </span>
                 </div>
-                {(currentUser.groupAllocation === 'CONTROL'
-                  ? (['H0', 'H10'] as const)
-                  : (['H0', 'H1', 'H4', 'H8', 'H10'] as const)
-                ).map((day) => {
-                  const dayLabels: Record<string, string> = {
-                    H0: 'H0 (Pre)',
-                    H1: 'H1 (DP1)',
-                    H4: 'H4 (DP2)',
-                    H8: 'H8 (DP3)',
-                    H10: 'H10 (Post)',
-                  };
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      className={`sim-day-pill ${simulatedDay === day ? 'active' : ''}`}
-                      onClick={() => handleSelectSimDay(day)}
-                    >
-                      {dayLabels[day]}
-                    </button>
-                  );
-                })}
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="pill sky">
+                    Terjawab: {questionnaireScores.answeredCount}/{questionnaireScores.totalQuestions}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn amber"
+                    onClick={() => {
+                      handleQuickFillAnswers();
+                      setDemographics((prev) => ({
+                        measurementPhase:
+                          prev.measurementPhase || 'Pretest (T0 - Pengukuran Awal)',
+                        age: prev.age || '16',
+                        gender: prev.gender || 'Perempuan',
+                        grade: prev.grade || 'Kelas XI',
+                        priorHivInfo:
+                          prev.priorHivInfo ||
+                          'Pernah mendapatkan penyuluhan/informasi resmi sebelumnya',
+                        sharedDevice:
+                          prev.sharedDevice ||
+                          'Perangkat milik pribadi sepenuhnya (tidak dipakai bersama)',
+                      }));
+                      setSurveyStep(31);
+                    }}
+                    style={{ height: 34, padding: '0 12px', fontSize: 12 }}
+                  >
+                    <IconSliders size={12} />
+                    <span>Isi Cepat Simulasi</span>
+                  </button>
+                </div>
               </div>
 
-              {/* SUBTAB NAVIGASI KUESIONER */}
-              <div className="questionnaire-subtabs">
-                <button
-                  type="button"
-                  className={`subtab-btn ${questionnaireSubTab === 'PRE_POST' ? 'active' : ''}`}
-                  onClick={() => setQuestionnaireSubTab('PRE_POST')}
-                >
-                  1. Pre/Posttest
-                </button>
-                <button
-                  type="button"
-                  className={`subtab-btn ${questionnaireSubTab === 'MICRO_CHECKIN' ? 'active' : ''}`}
-                  onClick={() => setQuestionnaireSubTab('MICRO_CHECKIN')}
-                >
-                  2. Micro-Check-In {currentUser.groupAllocation === 'CONTROL' ? '(Intervensi)' : ''}
-                </button>
-                <button
-                  type="button"
-                  className={`subtab-btn ${questionnaireSubTab === 'TACT_PLAN' ? 'active' : ''}`}
-                  onClick={() => setQuestionnaireSubTab('TACT_PLAN')}
-                >
-                  3. Rencana TACT {currentUser.groupAllocation === 'CONTROL' ? '(Intervensi)' : ''}
-                </button>
+              {/* Progress Bar Halus */}
+              <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                <div
+                  className="slim-progress-fill"
+                  style={{
+                    width: `${
+                      surveyStep === 0
+                        ? 4
+                        : surveyStep <= 30
+                        ? Math.round((surveyStep / 30) * 100)
+                        : 100
+                    }%`,
+                  }}
+                />
               </div>
 
-              {/* TAMPILAN KHUSUS SUBTAB 2: MICRO-CHECK-IN */}
-              {questionnaireSubTab === 'MICRO_CHECKIN' && (
-                currentUser.groupAllocation === 'CONTROL' ? (
-                  <div className="panel" style={{ padding: '32px 24px', marginBottom: 20, textAlign: 'center' }}>
-                    <div
-                      style={{
-                        width: 52,
-                        height: 52,
-                        borderRadius: '50%',
-                        background: 'rgba(13, 148, 136, 0.12)',
-                        display: 'grid',
-                        placeItems: 'center',
-                        margin: '0 auto 14px',
-                        color: '#0d9488',
-                      }}
-                    >
-                      <Lock size={24} />
-                    </div>
-                    <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px', color: 'var(--text)' }}>
-                      Micro-Check-In JITAI Khusus Kelompok Intervensi (X = 1)
-                    </h3>
-                    <p style={{ fontSize: 13.5, color: 'var(--muted)', maxWidth: 540, margin: '0 auto 18px', lineHeight: 1.55 }}>
-                      Sesuai protokol penelitian skripsi, evaluasi adaptif harian berbasis titik keputusan (DP1 pada Hari ke-1, DP2 pada Hari ke-4, dan DP3 pada Hari ke-8) yang memutakhirkan variabel penyesuaian (tailoring variables) secara real-time merupakan perlakuan adaptif untuk Kelompok Intervensi.
+              {/* STEP 0: FASE PENGUKURAN & DATA DEMOGRAFIS SINGKAT */}
+              {surveyStep === 0 && (
+                <div className="task-stage-card">
+                  <div>
+                    <span className="eyebrow-label" style={{ marginBottom: 8 }}>
+                      Kuesioner Penelitian · Tanpa Nama Asli
+                    </span>
+                    <h1 style={{ fontSize: 'clamp(20px, 2.4vw, 25px)', fontWeight: 800, margin: '0 0 6px' }}>
+                      Lengkapi Data Dasar Sebelum Mulai
+                    </h1>
+                    <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+                      Satu layar satu langkah: pilih fase pengukuran dan data umum tanpa identitas pribadi, lalu lanjut menjawab soal satu per satu.
                     </p>
-                    <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        onClick={() => setQuestionnaireSubTab('PRE_POST')}
-                      >
-                        Buka Kuesioner Pre/Posttest
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => setActiveTab('CHATBOT')}
-                      >
-                        Buka Konsultasi Chatbot AI
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                <div className="panel" style={{ padding: '20px', marginBottom: 20 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-                    <div>
-                      <h2 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: 'var(--accent)' }}>
-                        Micro-Check-In Cepat (&lt; 60 Detik)
-                      </h2>
-                      <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '4px 0 0' }}>
-                        Evaluasi harian untuk memicu intervensi adaptif JITAI ({simulatedDay === 'H0' ? 'H0 - Pengukuran Awal' : simulatedDay === 'H1' ? 'Titik Keputusan DP1 (Hari 1)' : simulatedDay === 'H4' ? 'Titik Keputusan DP2 (Hari 4)' : simulatedDay === 'H8' ? 'Titik Keputusan DP3 (Hari 8)' : 'Pasca-Intervensi (Hari 10)'}).
-                      </p>
-                    </div>
-                    <span className="pill teal">Rule-Based JITAI</span>
                   </div>
 
-                  <div style={{ display: 'grid', gap: 14 }}>
-                    <div className="mockup-question-card">
-                      <div className="mockup-question-header">
-                        <span className="mockup-item-code">PR</span>
-                        <p className="mockup-item-text">Perceived Risk: Seberapa penting bagi Anda untuk mengetahui status kesehatan seksual Anda saat ini?</p>
-                      </div>
-                      <div className="likert-circles-container">
-                        <div className="likert-circles-row">
-                          {[1, 2, 3, 4, 5].map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              className={`likert-circle-btn ${v === microCheckinScores.pr ? 'active' : ''}`}
-                              onClick={() => {
-                                setMicroCheckinScores((prev) => ({ ...prev, pr: v }));
-                                showToast(`Tanggapan risiko (PR = ${v}) dipilih`);
-                              }}
-                            >
-                              {v}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="likert-anchors-row">
-                          <span>Sangat Rendah</span>
-                          <span>Sangat Tinggi</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mockup-question-card">
-                      <div className="mockup-question-header">
-                        <span className="mockup-item-code">PC</span>
-                        <p className="mockup-item-text">Privacy Concern: Seberapa besar kekhawatiran Anda terhadap kerahasiaan data atau privasi perangkat saat mencari informasi kesehatan?</p>
-                      </div>
-                      <div className="likert-circles-container">
-                        <div className="likert-circles-row">
-                          {[1, 2, 3, 4, 5].map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              className={`likert-circle-btn ${v === microCheckinScores.pc ? 'active' : ''}`}
-                              onClick={() => {
-                                setMicroCheckinScores((prev) => ({ ...prev, pc: v }));
-                                showToast(`Tanggapan kekhawatiran privasi (PC = ${v}) dipilih`);
-                              }}
-                            >
-                              {v}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="likert-anchors-row">
-                          <span>Sangat Tenang (1)</span>
-                          <span>Sangat Khawatir (5)</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mockup-question-card">
-                      <div className="mockup-question-header">
-                        <span className="mockup-item-code">SE</span>
-                        <p className="mockup-item-text">Testing Self-Efficacy: Seberapa yakin Anda mampu melakukan tes mandiri OraQuick® secara benar tanpa bantuan orang lain?</p>
-                      </div>
-                      <div className="likert-circles-container">
-                        <div className="likert-circles-row">
-                          {[1, 2, 3, 4, 5].map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              className={`likert-circle-btn ${v === microCheckinScores.se ? 'active' : ''}`}
-                              onClick={() => {
-                                setMicroCheckinScores((prev) => ({ ...prev, se: v }));
-                                showToast(`Tanggapan efikasi diri (SE = ${v}) dipilih`);
-                              }}
-                            >
-                              {v}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="likert-anchors-row">
-                          <span>Sangat Ragu</span>
-                          <span>Sangat Yakin</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {lastJitaiDecision && (
-                      <div
-                        className="panel tint-teal"
-                        style={{
-                          padding: '14px 16px',
-                          borderRadius: 'var(--radius-inner)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>
-                            Hasil Keputusan JITAI: Kategori {lastJitaiDecision.ruleMatched}
-                          </span>
-                          <span className="pill teal" style={{ height: 22, fontSize: 11 }}>
-                            {lastJitaiDecision.interventionCategory}
-                          </span>
-                        </div>
-                        <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text)', marginBottom: 4 }}>
-                          {lastJitaiDecision.title}
-                        </div>
-                        <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
-                          {lastJitaiDecision.summary}
-                        </p>
-                      </div>
-                    )}
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        disabled={checkinSubmitting}
-                        onClick={handleSubmitMicroCheckin}
-                        style={{ height: 40, padding: '0 18px' }}
-                      >
-                        <Check size={15} />
-                        <span>
-                          {checkinSubmitting
-                            ? 'Mengevaluasi Aturan JITAI...'
-                            : 'Simpan & Evaluasi JITAI'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                )
-              )}
-
-              {/* TAMPILAN KHUSUS SUBTAB 3: RENCANA TACT */}
-              {questionnaireSubTab === 'TACT_PLAN' && (
-                currentUser.groupAllocation === 'CONTROL' ? (
-                  <div className="panel" style={{ padding: '32px 24px', marginBottom: 20, textAlign: 'center' }}>
-                    <div
-                      style={{
-                        width: 52,
-                        height: 52,
-                        borderRadius: '50%',
-                        background: 'rgba(13, 148, 136, 0.12)',
-                        display: 'grid',
-                        placeItems: 'center',
-                        margin: '0 auto 14px',
-                        color: '#0d9488',
-                      }}
-                    >
-                      <Lock size={24} />
-                    </div>
-                    <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px', color: 'var(--text)' }}>
-                      Rencana Tindakan TACT Khusus Kelompok Intervensi (X = 1)
-                    </h3>
-                    <p style={{ fontSize: 13.5, color: 'var(--muted)', maxWidth: 540, margin: '0 auto 18px', lineHeight: 1.55 }}>
-                      Penyusunan rencana Target, Action, Context, dan Time untuk skrining mandiri OraQuick® dengan dukungan rujukan aktif merupakan bagian dari perlakuan adaptif Kelompok Intervensi.
-                    </p>
-                    <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        onClick={() => setQuestionnaireSubTab('PRE_POST')}
-                      >
-                        Buka Kuesioner Pre/Posttest
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                <div className="panel" style={{ padding: '20px', marginBottom: 20 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-                    <div>
-                      <h2 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: 'var(--accent)' }}>
-                        Rencana Tindakan Mandiri (TACT Action Plan)
-                      </h2>
-                      <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '4px 0 0' }}>
-                        Kerangka Target, Action, Context, dan Time untuk skrining mandiri OraQuick®.
-                      </p>
-                    </div>
-                    <span className="pill cobalt">Komitmen TACT</span>
-                  </div>
-
-                  <div style={{ display: 'grid', gap: 12 }}>
-                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#fef9c3', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
-                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>1. Target (Sasaran)</div>
-                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Melaksanakan skrining mandiri HIVST menggunakan alat OraQuick® Rapid HIV-1/2 Antibody Test secara mandiri.</div>
-                    </div>
-                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#ccfbf1', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
-                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>2. Action (Tindakan Teknis)</div>
-                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Mengusap gusi atas 1 kali dan gusi bawah 1 kali, memasukkan pad ke tabung reagen, dan membaca garis hasil pada menit ke-20 hingga 40.</div>
-                    </div>
-                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#e0f2fe', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
-                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>3. Context (Konteks Ruang & Privasi)</div>
-                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Di ruang pribadi yang tenang dan nyaman, memastikan keamanan gawai serta tersedianya tombol samaran bila diperlukan.</div>
-                    </div>
-                    <div style={{ padding: '14px 16px', borderRadius: 12, background: '#dcfce7', border: '2px solid var(--border)', boxShadow: '2px 2px 0px var(--shadow-color)' }}>
-                      <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a', marginBottom: 4 }}>4. Time (Waktu Pelaksanaan)</div>
-                      <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 600 }}>Dilakukan saat kondisi santai, tidak makan atau minum 15–30 menit sebelum pemeriksaan, memperhatikan window period 12 minggu.</div>
-                    </div>
-                  </div>
-                </div>
-                )
-              )}
-
-              {/* TAMPILAN SUBTAB 1: PRE/POSTTEST */}
-              {questionnaireSubTab === 'PRE_POST' && (
-                <>
-                  {/* SEGMENTED SWITCH PRETEST VS POSTTEST */}
-                  <div className="phase-segmented-container">
+                  {/* Segmented Pretest vs Posttest */}
+                  <div className="phase-segmented-container" style={{ marginBottom: 0 }}>
                     <button
                       type="button"
-                      className={`phase-segmented-btn ${demographics.measurementPhase.startsWith('Pretest') ? 'active' : ''}`}
-                      onClick={() => {
-                        setDemographics((prev) => ({ ...prev, measurementPhase: 'Pretest (T0 - Pengukuran Awal)' }));
-                        showToast('Instrumen aktif: Pretest (Hari ke-0)');
-                      }}
+                      className={`phase-segmented-btn ${
+                        !demographics.measurementPhase.startsWith('Posttest') ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        setDemographics((prev) => ({
+                          ...prev,
+                          measurementPhase: 'Pretest (T0 - Pengukuran Awal)',
+                        }))
+                      }
                     >
                       Pretest (Hari ke-0)
                     </button>
                     <button
                       type="button"
-                      className={`phase-segmented-btn ${demographics.measurementPhase.startsWith('Posttest') ? 'active' : ''}`}
-                      onClick={() => {
-                        setDemographics((prev) => ({ ...prev, measurementPhase: 'Posttest (T1 - Hari ke-14)' }));
-                        showToast('Instrumen aktif: Posttest (Hari ke-10)');
-                      }}
+                      className={`phase-segmented-btn ${
+                        demographics.measurementPhase.startsWith('Posttest') ? 'active' : ''
+                      }`}
+                      onClick={() =>
+                        setDemographics((prev) => ({
+                          ...prev,
+                          measurementPhase: 'Posttest (T1 - Hari ke-14)',
+                        }))
+                      }
                     >
                       Posttest (Hari ke-10)
                     </button>
                   </div>
 
-                  {/* STICKY PROGRESS HEADER & AUTO-FILL CONTROL */}
-                  <div className="sticky-survey-progress">
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        marginBottom: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>
-                        Progres Instrumen:{' '}
-                        <span style={{ fontFamily: 'var(--font-code)', color: 'var(--accent)' }}>
-                          {questionnaireScores.answeredCount}/{questionnaireScores.totalQuestions}
-                        </span>{' '}
-                        butir ({Math.round((questionnaireScores.answeredCount / questionnaireScores.totalQuestions) * 100)}%)
-                      </span>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={handleQuickFillAnswers}
-                        style={{ height: 28, padding: '0 10px', fontSize: 11.5 }}
-                      >
-                        <IconSliders size={12} />
-                        <span>Isi Simulasi</span>
-                      </button>
-                    </div>
-                    <div className="slim-progress-track" style={{ marginBottom: 0 }}>
-                      <div
-                        className="slim-progress-fill"
-                        style={{
-                          width: `${Math.round(
-                            (questionnaireScores.answeredCount / questionnaireScores.totalQuestions) * 100
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-              {/* Status Selesai / Ringkasan Skor Kuesioner */}
-              {questionnaireSubmitted && (
-                <div
-                  className="panel tint-teal"
-                  style={{
-                    padding: '16px 20px',
-                    marginBottom: 20,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: '50%',
-                          background: 'var(--accent)',
-                          color: '#fff',
-                          display: 'grid',
-                          placeItems: 'center',
-                          flex: 'none',
-                        }}
-                      >
-                        <Check size={20} />
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: 14.5 }}>
-                          Kuesioner Penelitian Telah Terisi Lengkap ({questionnaireScores.answeredCount}/30 Butir)
-                        </div>
-                        <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-                          Data tersimpan di penyimpanan lokal (siap untuk sinkronisasi database Supabase). Anda dapat meninjau atau memperbarui jawaban kapan saja.
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveTab(
-                          currentUser.groupAllocation === 'CONTROL' ? 'CHATBOT' : 'VIDEO'
-                        )
-                      }
-                      className="btn primary"
-                    >
-                      <span>
-                        {currentUser.groupAllocation === 'CONTROL'
-                          ? 'Buka Konsultasi Chatbot AI'
-                          : 'Buka Video Edukasi'}
-                      </span>
-                      <ChevronRight size={15} />
-                    </button>
-                  </div>
-
-                  {/* Ringkasan Skor Subskala */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                      gap: 8,
-                      paddingTop: 10,
-                      borderTop: '1px solid var(--border)',
-                    }}
-                  >
-                    <div style={{ padding: '8px 10px', background: 'var(--surface)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Privasi (PT)</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>{questionnaireScores.pt} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>/ 40</span></div>
-                    </div>
-                    <div style={{ padding: '8px 10px', background: 'var(--surface)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Efikasi Diri (SE)</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>{questionnaireScores.se} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>/ 40</span></div>
-                    </div>
-                    <div style={{ padding: '8px 10px', background: 'var(--surface)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Intensi (INT)</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>{questionnaireScores.int} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>/ 30</span></div>
-                    </div>
-                    <div style={{ padding: '8px 10px', background: 'var(--surface)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Bantuan (HS)</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>{questionnaireScores.hs} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>/ 40</span></div>
-                    </div>
-                    <div style={{ padding: '8px 10px', background: 'var(--accent-soft)', borderRadius: 8, border: '1px solid var(--accent)' }}>
-                      <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>Total Komposit</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--accent)' }}>{questionnaireScores.total} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>/ 150</span></div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <form onSubmit={handleQuestionnaireSubmit}>
-                {/* Bagian A: Karakteristik Responden (Kovariat Penelitian) */}
-                <div className="panel" style={{ marginBottom: 20 }}>
-                  <div className="panel-header">
-                    <div>
-                      <div className="eyebrow-label" style={{ marginBottom: 3 }}>
-                        Bagian 01 · Data Demografis
-                      </div>
-                      <h2>Karakteristik Responden</h2>
-                      <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                        Kovariat dasar untuk analisis statistik penelitian tanpa identitas pribadi.
-                      </p>
-                    </div>
-                  </div>
                   <div className="sheet-grid">
-                    {/* Alokasi Klaster Penelitian */}
-                    <div className="col-12" style={{ marginBottom: 4 }}>
-                      <div
-                        style={{
-                          padding: '10px 14px',
-                          borderRadius: 'var(--radius-inner)',
-                          background:
-                            currentUser.groupAllocation === 'CONTROL'
-                              ? 'rgba(13, 148, 136, 0.08)'
-                              : 'var(--accent-soft)',
-                          border: `1.5px solid ${
-                            currentUser.groupAllocation === 'CONTROL' ? '#0d9488' : 'var(--accent)'
-                          }`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: 8,
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 600 }}>
-                            Klaster Penelitian (Peneliti: Abdullah Azzam, NIM. 223001)
-                          </div>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
-                            {currentUser.groupAllocation === 'CONTROL'
-                              ? 'Kelompok Kontrol (X = 0)'
-                              : 'Kelompok Intervensi (X = 1)'}
-                          </div>
-                        </div>
-                        <span
-                          className={currentUser.groupAllocation === 'CONTROL' ? 'pill slate' : 'pill teal'}
-                          style={{ fontWeight: 800, fontSize: 11 }}
-                        >
-                          {currentUser.groupAllocation === 'CONTROL'
-                            ? 'X = 0 • Chatbot AI (Tanpa Video Edukasi)'
-                            : 'X = 1 • Akses Penuh Video + JITAI + Chatbot AI'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Waktu Pengukuran */}
-                    <div className="col-6">
-                      <label
-                        style={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--muted)',
-                          marginBottom: 6,
-                        }}
-                      >
-                        Waktu Pengukuran Kuesioner
-                      </label>
-                      <select
-                        className="input-field"
-                        value={demographics.measurementPhase}
-                        onChange={(e) =>
-                          setDemographics({ ...demographics, measurementPhase: e.target.value })
-                        }
-                      >
-                        <option value="">-- Pilih Fase Pengukuran --</option>
-                        <option value="Pretest (T0 - Pengukuran Awal)">Pretest (T0 - Pengukuran Awal)</option>
-                        <option value="Posttest (T1 - Hari ke-14)">Posttest (T1 - Hari ke-14)</option>
-                      </select>
-                    </div>
-
-                    {/* Usia */}
-                    <div className="col-6">
-                      <label
-                        style={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--muted)',
-                          marginBottom: 6,
-                        }}
-                      >
-                        Usia Saat Ini (Rentang Inklusi: 15–19 Tahun)
+                    <div className="col-4">
+                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 5 }}>
+                        Usia (15–19 Tahun)
                       </label>
                       <select
                         className="input-field"
                         value={demographics.age}
-                        onChange={(e) =>
-                          setDemographics({ ...demographics, age: e.target.value })
-                        }
+                        onChange={(e) => setDemographics({ ...demographics, age: e.target.value })}
                       >
                         <option value="">-- Pilih Usia --</option>
                         <option value="15">15 Tahun</option>
@@ -3041,57 +2591,29 @@ export default function SenyapWebApp() {
                       </select>
                     </div>
 
-                    {/* Jenis Kelamin */}
-                    <div className="col-6">
-                      <label
-                        style={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--muted)',
-                          marginBottom: 6,
-                        }}
-                      >
+                    <div className="col-4">
+                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 5 }}>
                         Jenis Kelamin
                       </label>
                       <select
                         className="input-field"
                         value={demographics.gender}
-                        onChange={(e) =>
-                          setDemographics({
-                            ...demographics,
-                            gender: e.target.value,
-                          })
-                        }
+                        onChange={(e) => setDemographics({ ...demographics, gender: e.target.value })}
                       >
-                        <option value="">-- Pilih Jenis Kelamin --</option>
+                        <option value="">-- Pilih --</option>
                         <option value="Perempuan">Perempuan</option>
                         <option value="Laki-laki">Laki-laki</option>
                       </select>
                     </div>
 
-                    {/* Tingkat Kelas */}
-                    <div className="col-6">
-                      <label
-                        style={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--muted)',
-                          marginBottom: 6,
-                        }}
-                      >
+                    <div className="col-4">
+                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 5 }}>
                         Tingkat Kelas
                       </label>
                       <select
                         className="input-field"
                         value={demographics.grade}
-                        onChange={(e) =>
-                          setDemographics({
-                            ...demographics,
-                            grade: e.target.value,
-                          })
-                        }
+                        onChange={(e) => setDemographics({ ...demographics, grade: e.target.value })}
                       >
                         <option value="">-- Pilih Kelas --</option>
                         <option value="Kelas X">Kelas X</option>
@@ -3100,886 +2622,901 @@ export default function SenyapWebApp() {
                       </select>
                     </div>
 
-                    {/* Riwayat Informasi HIV */}
                     <div className="col-6">
-                      <label
-                        style={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--muted)',
-                          marginBottom: 6,
-                        }}
-                      >
-                        Riwayat Paparan Informasi HIV / Kesehatan Seksual
+                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 5 }}>
+                        Riwayat Informasi HIV Sebelumnya
                       </label>
                       <select
                         className="input-field"
                         value={demographics.priorHivInfo}
-                        onChange={(e) =>
-                          setDemographics({
-                            ...demographics,
-                            priorHivInfo: e.target.value,
-                          })
-                        }
+                        onChange={(e) => setDemographics({ ...demographics, priorHivInfo: e.target.value })}
                       >
-                        <option value="">-- Pilih Riwayat Informasi --</option>
+                        <option value="">-- Pilih Riwayat --</option>
                         <option value="Pernah mendapatkan penyuluhan/informasi resmi sebelumnya">
-                          Pernah mendapatkan penyuluhan/informasi resmi sebelumnya
+                          Pernah mendapat informasi resmi
                         </option>
                         <option value="Belum pernah mendapatkan penyuluhan/informasi resmi sebelumnya">
-                          Belum pernah mendapatkan penyuluhan/informasi resmi sebelumnya
+                          Belum pernah mendapat informasi resmi
                         </option>
                       </select>
                     </div>
 
-                    {/* Status Kepemilikan Perangkat (Shared Device) */}
                     <div className="col-6">
-                      <label
-                        style={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--muted)',
-                          marginBottom: 6,
-                        }}
-                      >
-                        Status Kepemilikan Perangkat Gawai
+                      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 5 }}>
+                        Kepemilikan Perangkat Gawai
                       </label>
                       <select
                         className="input-field"
                         value={demographics.sharedDevice}
-                        onChange={(e) =>
-                          setDemographics({
-                            ...demographics,
-                            sharedDevice: e.target.value,
-                          })
-                        }
+                        onChange={(e) => setDemographics({ ...demographics, sharedDevice: e.target.value })}
                       >
-                        <option value="">-- Pilih Status Kepemilikan --</option>
+                        <option value="">-- Pilih Kepemilikan --</option>
                         <option value="Perangkat milik pribadi sepenuhnya (tidak dipakai bersama)">
-                          Perangkat milik pribadi sepenuhnya (tidak dipakai bersama)
+                          Milik pribadi sepenuhnya
                         </option>
                         <option value="Perangkat digunakan bersama orang tua/saudara/teman (shared device)">
-                          Perangkat digunakan bersama orang tua/saudara/teman (shared device)
+                          Dipakai bersama keluarga/teman
                         </option>
                       </select>
                     </div>
                   </div>
-                </div>
 
-                {/* Bagian B: Butir Pertanyaan Penelitian (4 Konstruk, Total 30 Butir) */}
-                <div className="panel" style={{ marginBottom: 24 }}>
-                  <div className="panel-header" style={{ flexWrap: 'wrap', gap: 12 }}>
-                    <div>
-                      <div className="eyebrow-label" style={{ marginBottom: 3 }}>
-                        Bagian 02 · Instrumen Utama (30 Butir)
-                      </div>
-                      <h2>Pernyataan Penelitian</h2>
-                      <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                        Pilihlah skala 1 hingga 5 yang paling mewakili keyakinan Anda secara jujur.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Filter / Navigasi Konstruk (Sangat praktis di HP dan Tablet) */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      overflowX: 'auto',
-                      paddingBottom: 12,
-                      marginBottom: 16,
-                      borderBottom: '1px solid var(--border)',
-                    }}
-                  >
-                    <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, whiteSpace: 'nowrap', marginRight: 4 }}>
-                      Filter Konstruk:
+                  <div className="task-nav-footer">
+                    <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>
+                      Klaster aktif:{' '}
+                      <strong>
+                        {currentUser.groupAllocation === 'CONTROL'
+                          ? 'Kontrol (X = 0)'
+                          : 'Intervensi (X = 1)'}
+                      </strong>
                     </span>
+
                     <button
                       type="button"
-                      onClick={() => setActiveConstructFilter('ALL')}
-                      className={`btn ${activeConstructFilter === 'ALL' ? 'primary' : ''}`}
-                      style={{ height: 32, padding: '0 12px', fontSize: 12, borderRadius: 20 }}
+                      className="btn primary"
+                      onClick={() => {
+                        if (!demographics.measurementPhase) {
+                          setDemographics((prev) => ({
+                            ...prev,
+                            measurementPhase: 'Pretest (T0 - Pengukuran Awal)',
+                          }));
+                        }
+                        setSurveyStep(1);
+                      }}
+                      style={{ height: 44, padding: '0 22px' }}
                     >
-                      Semua Butir (30)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveConstructFilter('PT')}
-                      className={`btn ${activeConstructFilter === 'PT' ? 'primary' : ''}`}
-                      style={{ height: 32, padding: '0 12px', fontSize: 12, borderRadius: 20 }}
-                    >
-                      1. Privasi (8)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveConstructFilter('SE')}
-                      className={`btn ${activeConstructFilter === 'SE' ? 'primary' : ''}`}
-                      style={{ height: 32, padding: '0 12px', fontSize: 12, borderRadius: 20 }}
-                    >
-                      2. Efikasi Diri (8)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveConstructFilter('INT')}
-                      className={`btn ${activeConstructFilter === 'INT' ? 'primary' : ''}`}
-                      style={{ height: 32, padding: '0 12px', fontSize: 12, borderRadius: 20 }}
-                    >
-                      3. Intensi (6)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveConstructFilter('HS')}
-                      className={`btn ${activeConstructFilter === 'HS' ? 'primary' : ''}`}
-                      style={{ height: 32, padding: '0 12px', fontSize: 12, borderRadius: 20 }}
-                    >
-                      4. Bantuan (8)
+                      <span>Mulai Soal 1</span>
+                      <ChevronRight size={16} />
                     </button>
                   </div>
+                </div>
+              )}
 
-                  {/* Daftar Butir Pertanyaan Dikelompokkan per Konstruk */}
-                  <div style={{ display: 'grid', gap: 24 }}>
-                    {questionnaireSeed.constructs
-                      .filter((c) => activeConstructFilter === 'ALL' || c.code === activeConstructFilter)
-                      .map((construct) => {
-                        const constructCode = construct.code as ConstructCode;
-                        const subscaleScore =
-                          constructCode === 'PT'
-                            ? questionnaireScores.pt
-                            : constructCode === 'SE'
-                            ? questionnaireScores.se
-                            : constructCode === 'INT'
-                            ? questionnaireScores.int
-                            : questionnaireScores.hs;
+              {/* STEP 1..30: 1 LAYAR = 1 BUTIR PERNYATAAN FOKUS */}
+              {surveyStep >= 1 && surveyStep <= allOfficialQuestions.length && (
+                (() => {
+                  const qItem = allOfficialQuestions[surveyStep - 1];
+                  const selectedVal = answers[qItem.code] || 0;
+                  const constructTint =
+                    qItem.constructCode === 'PT'
+                      ? 'tint-sky'
+                      : qItem.constructCode === 'SE'
+                      ? 'tint-mint'
+                      : qItem.constructCode === 'INT'
+                      ? 'tint-lilac'
+                      : 'tint-peach';
+                  const pillTone =
+                    qItem.constructCode === 'PT'
+                      ? 'sky'
+                      : qItem.constructCode === 'SE'
+                      ? 'mint'
+                      : qItem.constructCode === 'INT'
+                      ? 'lilac'
+                      : 'peach';
+                  const leftAnchor =
+                    qItem.constructCode === 'SE'
+                      ? '1 · Sangat Tidak Yakin'
+                      : qItem.constructCode === 'HS'
+                      ? '1 · Sangat Tidak Mungkin'
+                      : '1 · Sangat Tidak Setuju';
+                  const rightAnchor =
+                    qItem.constructCode === 'SE'
+                      ? '5 · Sangat Yakin'
+                      : qItem.constructCode === 'HS'
+                      ? '5 · Sangat Mungkin'
+                      : '5 · Sangat Setuju';
 
-                        return (
-                          <div key={construct.code} style={{ display: 'grid', gap: 12 }}>
-                            {/* Section Header Card Sesuai Instrumen Resmi 30 Butir */}
-                            <div className={`mockup-section-card construct-${construct.code}`}>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                                <div className="mockup-section-title">
-                                  Bagian {construct.code === 'PT' ? 'A' : construct.code === 'SE' ? 'B' : construct.code === 'INT' ? 'C' : 'D'}. {construct.name} ({construct.code}1–{construct.code}{construct.items.length})
-                                </div>
-                                <span
-                                  className={`pill ${
-                                    construct.code === 'PT'
-                                      ? 'sky'
-                                      : construct.code === 'SE'
-                                      ? 'mint'
-                                      : construct.code === 'INT'
-                                      ? 'lilac'
-                                      : 'peach'
-                                  }`}
-                                  style={{ height: 24, fontSize: 11 }}
-                                >
-                                  Skor: {subscaleScore} / {construct.range[1]}
-                                </span>
-                              </div>
-                              <p className="mockup-section-desc">
-                                <strong>Petunjuk responden:</strong>{' '}
-                                {(construct as { promptLead?: string }).promptLead ||
-                                  'Pilih satu angka dari 1 sampai 5 yang paling menggambarkan kondisi kamu.'}
-                              </p>
-                            </div>
+                  return (
+                    <div className={`task-stage-card panel ${constructTint}`}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className="mockup-item-code">{qItem.code}</span>
+                          <span className={`pill ${pillTone}`}>{qItem.constructName}</span>
+                        </div>
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase' }}>
+                          {qItem.dimension}
+                        </span>
+                      </div>
 
-                            {/* Daftar Butir Pertanyaan (Card Per Butir dengan 5 Skala Taktil) */}
-                            {construct.items.map((item) => {
-                              const selectedVal = answers[item.code] || 0;
-                              const leftAnchor =
-                                construct.code === 'SE'
-                                  ? '1 · Sangat Tidak Yakin'
-                                  : construct.code === 'HS'
-                                  ? '1 · Sangat Tidak Mungkin'
-                                  : '1 · Sangat Tidak Setuju';
-                              const rightAnchor =
-                                construct.code === 'SE'
-                                  ? '5 · Sangat Yakin'
-                                  : construct.code === 'HS'
-                                  ? '5 · Sangat Mungkin'
-                                  : '5 · Sangat Setuju';
+                      <h2
+                        style={{
+                          fontSize: 'clamp(18px, 2.2vw, 23px)',
+                          fontWeight: 800,
+                          lineHeight: 1.45,
+                          color: 'var(--text)',
+                          margin: '6px 0',
+                        }}
+                      >
+                        {qItem.text}
+                      </h2>
 
+                      <div
+                        style={{
+                          background: 'var(--surface)',
+                          padding: '18px',
+                          borderRadius: 'var(--radius-inner)',
+                          border: '1.5px solid var(--border)',
+                        }}
+                      >
+                        <div className="likert-circles-container">
+                          <div className="likert-circles-row">
+                            {[1, 2, 3, 4, 5].map((val) => {
+                              const isSelected = selectedVal === val;
                               return (
-                                <div key={item.code} className="mockup-question-card">
-                                  <div className="mockup-question-header">
-                                    <span className="mockup-item-code">{item.code}</span>
-                                    <div style={{ minWidth: 0, flex: 1 }}>
-                                      <div
-                                        style={{
-                                          fontSize: 11,
-                                          fontWeight: 700,
-                                          color: 'var(--muted)',
-                                          marginBottom: 3,
-                                          textTransform: 'uppercase',
-                                          letterSpacing: '0.03em',
-                                        }}
-                                      >
-                                        {item.dimension}
-                                      </div>
-                                      <p className="mockup-item-text">{item.text}</p>
-                                    </div>
-                                  </div>
-
-                                  <div className="likert-circles-container">
-                                    <div className="likert-circles-row">
-                                      {[1, 2, 3, 4, 5].map((val) => {
-                                        const isSelected = selectedVal === val;
-
-                                        return (
-                                          <button
-                                            key={val}
-                                            type="button"
-                                            className={`likert-circle-btn ${isSelected ? 'active' : ''}`}
-                                            onClick={() =>
-                                              setAnswers((prev) => ({
-                                                ...prev,
-                                                [item.code]: val,
-                                              }))
-                                            }
-                                            title={`${val} - ${(construct.scaleLabels as Record<string, string>)[String(val)]}`}
-                                            aria-label={`${item.code} skala ${val}`}
-                                          >
-                                            {val}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                    <div className="likert-anchors-row">
-                                      <span>{leftAnchor}</span>
-                                      <span>{rightAnchor}</span>
-                                    </div>
-                                  </div>
-                                </div>
+                                <button
+                                  key={val}
+                                  type="button"
+                                  className={`likert-circle-btn ${isSelected ? 'active' : ''}`}
+                                  style={{ height: 52, fontSize: 17 }}
+                                  onClick={() => {
+                                    setAnswers((prev) => ({
+                                      ...prev,
+                                      [qItem.code]: val,
+                                    }));
+                                    setTimeout(() => {
+                                      setSurveyStep((s) => Math.min(31, s + 1));
+                                    }, 190);
+                                  }}
+                                  title={`${val} - ${qItem.scaleLabels[String(val)]}`}
+                                >
+                                  {val}
+                                </button>
                               );
                             })}
                           </div>
-                        );
-                      })}
-                  </div>
-
-                  {/* Summary & Tombol Simpan Kuesioner */}
-                  <div
-                    style={{
-                      marginTop: 24,
-                      paddingTop: 18,
-                      borderTop: '1px solid var(--border)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 14,
-                    }}
-                  >
-                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-                      <div>
-                        Status Pengisian: <strong style={{ color: 'var(--text)' }}>{questionnaireScores.answeredCount} dari 30 Butir Terjawab</strong>
+                          <div className="likert-anchors-row" style={{ marginTop: 4 }}>
+                            <span>{leftAnchor}</span>
+                            <span>{rightAnchor}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div style={{ fontSize: 11.5, marginTop: 2 }}>
-                        *Jawaban disimpan di penyimpanan lokal peramban Anda (siap dihubungkan ke Supabase).
+
+                      {/* Strip Loncat Nomor Ringkas */}
+                      <div className="question-dot-strip" aria-label="Loncat ke nomor soal">
+                        {allOfficialQuestions.map((it, idx) => {
+                          const stepNum = idx + 1;
+                          const isAns = (answers[it.code] || 0) > 0;
+                          const isCur = surveyStep === stepNum;
+                          return (
+                            <button
+                              key={it.code}
+                              type="button"
+                              onClick={() => setSurveyStep(stepNum)}
+                              className={`question-jump-dot ${isCur ? 'current' : isAns ? 'answered' : ''}`}
+                              title={`Soal ${stepNum} (${it.code})`}
+                            >
+                              {stepNum}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="task-nav-footer">
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setSurveyStep((s) => Math.max(0, s - 1))}
+                        >
+                          <ChevronLeft size={15} />
+                          <span>{surveyStep === 1 ? 'Data Dasar' : 'Soal Sebelumnya'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => setSurveyStep((s) => Math.min(31, s + 1))}
+                        >
+                          <span>{surveyStep === 30 ? 'Tinjau & Simpan' : 'Soal Berikutnya'}</span>
+                          <ChevronRight size={15} />
+                        </button>
                       </div>
                     </div>
+                  );
+                })()
+              )}
 
-                    <button
-                      type="submit"
-                      className="btn primary"
-                      style={{ height: 46, padding: '0 24px', fontSize: 15 }}
-                    >
-                      <Check size={18} />
-                      <span>
-                        {currentUser.groupAllocation === 'CONTROL'
-                          ? 'Simpan Kuesioner & Lanjut ke Chatbot AI'
-                          : 'Simpan Kuesioner & Lanjut ke Video Edukasi'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </>
-          )}
-            </div>
-          )}
-
-          {/* ===============================================================
-              2. HALAMAN VIDEO EDUKASI (28 Episode Lengkap — Terkunci untuk Kelompok Kontrol)
-             =============================================================== */}
-          {activeTab === 'VIDEO' && (
-            currentUser.groupAllocation === 'CONTROL' ? (
-              <div>
-                <div className="title-row">
-                  <div>
-                    <h1>Video Edukasi</h1>
-                    <p className="sub">
-                      Materi rangkaian 28 video edukasi kesehatan reproduksi & skrining mandiri OraQuick®.
+              {/* STEP 31: KONFIRMASI & SIMPAN KUESIONER (1 LAYAR FOKUS) */}
+              {surveyStep === 31 && (
+                <form onSubmit={handleQuestionnaireSubmit} className="task-stage-card">
+                  <div style={{ textAlign: 'center' }}>
+                    <span className="pill mint" style={{ marginBottom: 10 }}>
+                      <Check size={13} />
+                      <span>{questionnaireScores.answeredCount} / 30 Butir Terisi</span>
+                    </span>
+                    <h2 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 6px' }}>
+                      {questionnaireSubmitted
+                        ? 'Kuesioner Kamu Sudah Tersimpan!'
+                        : 'Siap Menyimpan Jawaban Kuesioner?'}
+                    </h2>
+                    <p style={{ margin: '0 auto', maxWidth: 520, fontSize: 14, color: 'var(--muted)' }}>
+                      Seluruh respons disimpan secara anonim menggunakan kode <code>{currentUser.token}</code>.
                     </p>
                   </div>
-                </div>
 
-                <div
-                  className="panel"
-                  style={{
-                    padding: '40px 24px',
-                    textAlign: 'center',
-                    maxWidth: 680,
-                    margin: '20px auto',
-                  }}
-                >
+                  {/* Ringkasan 4 Konstruk Berwarna */}
                   <div
                     style={{
-                      width: 64,
-                      height: 64,
-                      borderRadius: 16,
-                      background: '#fef08a',
-                      border: '2px solid #0f172a',
-                      boxShadow: '3px 3px 0px #0f172a',
                       display: 'grid',
-                      placeItems: 'center',
-                      margin: '0 auto 16px',
-                      color: '#0f172a',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+                      gap: 10,
                     }}
                   >
-                    <Lock size={30} />
+                    <div className="panel tint-sky" style={{ padding: '14px', boxShadow: 'none' }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Privasi (PT)</div>
+                      <div style={{ fontSize: 20, fontWeight: 800 }}>{questionnaireScores.pt} <small style={{ fontSize: 12 }}>/ 40</small></div>
+                    </div>
+                    <div className="panel tint-mint" style={{ padding: '14px', boxShadow: 'none' }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Efikasi Diri (SE)</div>
+                      <div style={{ fontSize: 20, fontWeight: 800 }}>{questionnaireScores.se} <small style={{ fontSize: 12 }}>/ 40</small></div>
+                    </div>
+                    <div className="panel tint-lilac" style={{ padding: '14px', boxShadow: 'none' }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Intensi (INT)</div>
+                      <div style={{ fontSize: 20, fontWeight: 800 }}>{questionnaireScores.int} <small style={{ fontSize: 12 }}>/ 30</small></div>
+                    </div>
+                    <div className="panel tint-peach" style={{ padding: '14px', boxShadow: 'none' }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>Bantuan (HS)</div>
+                      <div style={{ fontSize: 20, fontWeight: 800 }}>{questionnaireScores.hs} <small style={{ fontSize: 12 }}>/ 40</small></div>
+                    </div>
                   </div>
 
-                  <span
-                    className="pill slate"
-                    style={{
-                      display: 'inline-flex',
-                      margin: '0 auto 12px',
-                      padding: '4px 12px',
-                      fontSize: 12,
-                      fontWeight: 800,
-                    }}
-                  >
-                    Fitur Khusus Kelompok Intervensi (X = 1)
-                  </span>
-
-                  <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '0 0 10px' }}>
-                    Video Edukasi Tidak Tersedia untuk Kelompok Kontrol
-                  </h2>
-
-                  <p
-                    style={{
-                      fontSize: 14,
-                      color: 'var(--muted)',
-                      lineHeight: 1.6,
-                      margin: '0 auto 24px',
-                      maxWidth: 540,
-                    }}
-                  >
-                    Sesuai pembagian kelompok pada penelitian ini, peserta Kelompok Kontrol (X = 0) tidak mendapatkan materi Video Edukasi, namun dapat berkonsultasi dan bertanya langsung melalui fitur <strong>Konsultasi Chatbot AI</strong>.
-                  </p>
-
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn primary"
-                      onClick={() => setActiveTab('CHATBOT')}
-                    >
-                      <IconConsult size={16} active />
-                      <span>Buka Konsultasi Chatbot AI</span>
-                    </button>
+                  <div className="task-nav-footer">
                     <button
                       type="button"
                       className="btn"
-                      onClick={() => setActiveTab('KUESIONER')}
+                      onClick={() => setSurveyStep(30)}
                     >
-                      <IconSurvey size={15} />
-                      <span>Kembali ke Kuesioner</span>
+                      <ChevronLeft size={15} />
+                      <span>Kembali ke Soal</span>
                     </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-            <div>
-              <div className="title-row">
-                <div>
-                  <h1>Video Edukasi</h1>
-                  <p className="sub">
-                    Rangkaian 28 video pendek edukasi kesehatan reproduksi, prosedur
-                    skrining mandiri OraQuick®, interpretasi hasil, serta layanan
-                    rujukan ramah remaja PKPR.
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span className="pill teal" style={{ height: 34, padding: '0 12px', fontWeight: 700 }}>
-                    {watchedVideosCount} / {educationalVideos.length} Ditonton
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('CHATBOT')}
-                    className="btn primary"
-                  >
-                    <span>Lanjut ke Chatbot</span>
-                    <ChevronRight size={15} />
-                  </button>
-                </div>
-              </div>
 
-              {/* Progress Bar Menonton Video */}
-              <div className="panel" style={{ padding: '14px 18px', marginBottom: 18 }}>
-                <div className="progress-meta-row" style={{ marginBottom: 6 }}>
-                  <span>
-                    Kemajuan Menonton Materi: <strong>{watchedVideosCount}</strong> dari{' '}
-                    <strong>{educationalVideos.length} Episode</strong>
-                  </span>
-                  <span className="pct">
-                    {Math.round((watchedVideosCount / educationalVideos.length) * 100)}%
-                  </span>
-                </div>
-                <div className="slim-progress-track" style={{ marginBottom: 0 }}>
-                  <div
-                    className="slim-progress-fill"
-                    style={{
-                      width: `${Math.round((watchedVideosCount / educationalVideos.length) * 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Filter Bagian / Bab Video */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  overflowX: 'auto',
-                  paddingBottom: 10,
-                  marginBottom: 12,
-                }}
-              >
-                {(
-                  [
-                    { code: 'ALL', label: 'Semua Episode (28)' },
-                    { code: 'BAGIAN_1', label: 'Bagian 1 · Dasar & Privasi (1–7)' },
-                    { code: 'BAGIAN_2', label: 'Bagian 2 · Pencegahan & Kit (8–14)' },
-                    { code: 'BAGIAN_3', label: 'Bagian 3 · Tutorial Praktis (15–21)' },
-                    { code: 'BAGIAN_4', label: 'Bagian 4 · Hasil & PKPR (22–28)' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.code}
-                    type="button"
-                    onClick={() => setVideoFilterGroup(tab.code)}
-                    className={`btn ${videoFilterGroup === tab.code ? 'primary' : ''}`}
-                    style={{
-                      height: 34,
-                      padding: '0 14px',
-                      fontSize: 12.5,
-                      borderRadius: 999,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Layout Utama: Player Video (Kiri/Atas) + Daftar Playlist Episode (Kanan/Bawah) */}
-              <div className="video-learning-layout">
-                {/* Kolom Pemutar Video */}
-                <div className="panel" style={{ padding: 16 }}>
-                  <div className="video-player-stage">
-                    <video
-                      key={activeVideo.src}
-                      ref={videoPlayerRef}
-                      className="video-player-element"
-                      src={`${activeVideo.src}#t=0.05`}
-                      controls
-                      playsInline
-                      preload="auto"
-                      autoPlay
-                      onEnded={handleVideoEnded}
-                    >
-                      Peramban Anda tidak mendukung pemutar video HTML5.
-                    </video>
-                  </div>
-
-                  {/* Informasi & Navigasi Episode Aktif */}
-                  <div style={{ marginTop: 14 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        marginBottom: 8,
-                      }}
-                    >
-                      <span className="pill teal">{activeVideo.category}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: 'var(--muted)',
-                            fontFamily: 'var(--font-code)',
-                          }}
-                        >
-                          Durasi {activeVideo.duration}
-                        </span>
-                        {completedVideosMap[activeVideo.id] && (
-                          <span className="pill pos" style={{ height: 22, fontSize: 11 }}>
-                            <Check size={12} />
-                            <span>Selesai</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <h2
-                      style={{
-                        fontSize: 16.5,
-                        fontWeight: 800,
-                        margin: '0 0 6px',
-                        color: 'var(--text)',
-                        lineHeight: 1.35,
-                      }}
-                    >
-                      {activeVideo.title}
-                    </h2>
-                    <p
-                      style={{
-                        fontSize: 13.5,
-                        color: 'var(--muted)',
-                        margin: '0 0 14px',
-                        lineHeight: 1.55,
-                      }}
-                    >
-                      {activeVideo.description}
-                    </p>
-
-                    {/* Kontrol Sebelumnya / Tandai Selesai / Berikutnya */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        paddingTop: 12,
-                        borderTop: '1px solid var(--border)',
-                      }}
-                    >
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         className="btn"
-                        disabled={selectedVideoIndex === 0}
-                        onClick={() => setSelectedVideoIndex((i) => Math.max(0, i - 1))}
-                        style={{ height: 36, padding: '0 12px', fontSize: 12.5 }}
+                        onClick={() => setSurveyStep(0)}
                       >
-                        <ChevronLeft size={15} />
-                        <span>Sebelumnya</span>
+                        <span>Ubah Data Dasar</span>
                       </button>
 
                       <button
-                        type="button"
-                        className={`btn ${completedVideosMap[activeVideo.id] ? 'pos' : ''}`}
-                        onClick={() => handleMarkVideoCompleted(activeVideo.id)}
-                        style={{ height: 36, padding: '0 12px', fontSize: 12.5 }}
+                        type="submit"
+                        className="btn primary"
+                        style={{ height: 46, padding: '0 24px', fontSize: 14.5 }}
                       >
-                        <Check size={14} />
+                        <Check size={17} />
                         <span>
-                          {completedVideosMap[activeVideo.id] ? 'Sudah Ditonton' : 'Tandai Selesai'}
+                          {currentUser.groupAllocation === 'CONTROL'
+                            ? 'Simpan & Lanjut ke Konsultasi AI'
+                            : 'Simpan & Lanjut ke Video Edukasi'}
                         </span>
                       </button>
-
-                      <button
-                        type="button"
-                        className="btn primary"
-                        disabled={selectedVideoIndex >= educationalVideos.length - 1}
-                        onClick={() =>
-                          setSelectedVideoIndex((i) =>
-                            Math.min(educationalVideos.length - 1, i + 1)
-                          )
-                        }
-                        style={{ height: 36, padding: '0 12px', fontSize: 12.5 }}
-                      >
-                        <span>Berikutnya</span>
-                        <ChevronRight size={15} />
-                      </button>
                     </div>
                   </div>
-                </div>
-
-                {/* Kolom Daftar Putar (Playlist 28 Episode) */}
-                <div className="panel" style={{ padding: 18 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                      marginBottom: 14,
-                      paddingBottom: 12,
-                      borderBottom: '1px solid var(--border)',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div>
-                      <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: 0, color: 'var(--text)' }}>
-                        Daftar Materi Video
-                      </h3>
-                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                        Klik episode di bawah untuk memutar video secara langsung
-                      </div>
-                    </div>
-
-                    <label
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: 'var(--muted)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={autoPlayNextVideo}
-                        onChange={(e) => setAutoPlayNextVideo(e.target.checked)}
-                        style={{ accentColor: 'var(--accent)' }}
-                      />
-                      <span>Putar Otomatis Lanjut</span>
-                    </label>
-                  </div>
-
-                  <div className="video-playlist-scroll">
-                    {educationalVideos
-                      .filter(
-                        (v) =>
-                          videoFilterGroup === 'ALL' || v.chapterGroup === videoFilterGroup
-                      )
-                      .map((video) => {
-                        const realIdx = video.episode - 1;
-                        const isPlaying = realIdx === selectedVideoIndex;
-                        const isWatched = Boolean(completedVideosMap[video.id]);
-
-                        return (
-                          <button
-                            key={video.id}
-                            type="button"
-                            onClick={() => setSelectedVideoIndex(realIdx)}
-                            className={`video-episode-item ${isPlaying ? 'active' : ''}`}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
-                              <div
-                                style={{
-                                  width: 34,
-                                  height: 34,
-                                  borderRadius: 10,
-                                  background: isPlaying
-                                    ? '#f59e0b'
-                                    : isWatched
-                                    ? '#86efac'
-                                    : 'var(--raised)',
-                                  color: isPlaying || isWatched
-                                    ? '#0f172a'
-                                    : 'var(--text)',
-                                  border: '1.5px solid #0f172a',
-                                  boxShadow: '1.5px 1.5px 0px #0f172a',
-                                  display: 'grid',
-                                  placeItems: 'center',
-                                  fontWeight: 800,
-                                  fontSize: 12.5,
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {isPlaying ? (
-                                  <Play size={14} style={{ marginLeft: 1 }} />
-                                ) : isWatched ? (
-                                  <Check size={15} />
-                                ) : (
-                                  video.episode
-                                )}
-                              </div>
-
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div
-                                  style={{
-                                    fontSize: 13.5,
-                                    fontWeight: isPlaying ? 800 : 700,
-                                    color: isPlaying ? 'var(--accent)' : 'var(--text)',
-                                    marginBottom: 2,
-                                    lineHeight: 1.35,
-                                  }}
-                                >
-                                  {video.title}
-                                </div>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    color: 'var(--muted)',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                  }}
-                                >
-                                  {video.description}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div
-                              style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'flex-end',
-                                gap: 4,
-                                flexShrink: 0,
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: 11.5,
-                                  fontWeight: 700,
-                                  color: isPlaying ? 'var(--accent)' : 'var(--muted)',
-                                  fontFamily: 'var(--font-code)',
-                                }}
-                              >
-                                {video.duration}
-                              </span>
-                              {isPlaying ? (
-                                <span
-                                  className="pill teal"
-                                  style={{ height: 18, fontSize: 10, padding: '0 6px' }}
-                                >
-                                  Diputar
-                                </span>
-                              ) : isWatched ? (
-                                <span
-                                  className="pill pos"
-                                  style={{ height: 18, fontSize: 10, padding: '0 6px' }}
-                                >
-                                  Selesai
-                                </span>
-                              ) : null}
-                            </div>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Navigasi Lanjut ke Chatbot */}
-              <div
-                style={{
-                  marginTop: 24,
-                  padding: '20px 24px',
-                  borderRadius: 'var(--radius-card)',
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 14,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>
-                    Sudah selesai menonton materi video?
-                  </div>
-                  <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
-                    Jika Anda memiliki pertanyaan mengenai materi di atas, tanyakan
-                    langsung pada Chatbot AI kami.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('CHATBOT')}
-                  className="btn primary"
-                  style={{ height: 42, padding: '0 20px' }}
-                >
-                  <IconConsult size={16} active />
-                  <span>Buka Ruang Konsultasi</span>
-                </button>
-              </div>
+                </form>
+              )}
             </div>
-            )
           )}
 
           {/* ===============================================================
-              3. HALAMAN CHATBOT (Terbuka untuk Kelompok Intervensi & Kelompok Kontrol)
+              2. MENU 2: CHECK-IN ADAPTIF JITAI & TACT (1 PAGE = 1 TASK)
+                 Khusus Kelompok Intervensi X=1 (Terkunci untuk Kontrol X=0)
+             =============================================================== */}
+          {activeTab === 'CHECKIN' && (
+            <div className="task-stage-shell">
+              {currentUser.groupAllocation === 'CONTROL' ? (
+                <div className="task-stage-card" style={{ textAlign: 'center', padding: '36px 24px' }}>
+                  <div
+                    style={{
+                      width: 62,
+                      height: 62,
+                      borderRadius: 18,
+                      background: 'var(--lemon-card)',
+                      border: '2px solid var(--border)',
+                      boxShadow: 'var(--shadow-sm)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      margin: '0 auto 6px',
+                    }}
+                  >
+                    <Lock size={28} />
+                  </div>
+                  <div>
+                    <span className="pill slate" style={{ marginBottom: 10 }}>
+                      Khusus Kelompok Intervensi (X = 1)
+                    </span>
+                    <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 8px' }}>
+                      Check-In Adaptif JITAI Terkunci untuk Kelompok Kontrol
+                    </h1>
+                    <p style={{ fontSize: 14, color: 'var(--muted)', maxWidth: 520, margin: '0 auto', lineHeight: 1.6 }}>
+                      Sesuai protokol penelitian kuasi-eksperimen, evaluasi Micro-Check-In harian (DP1, DP2, DP3) dan Rencana TACT hanya diberikan kepada Kelompok Intervensi. Kamu tetap dapat menggunakan Kuesioner, Materi, Kuis, dan Konsultasi AI.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <button type="button" className="btn primary" onClick={() => setActiveTab('CHATBOT')}>
+                      <IconConsult size={16} active />
+                      <span>Buka Konsultasi AI</span>
+                    </button>
+                    <button type="button" className="btn" onClick={() => setActiveTab('MODUL')}>
+                      <span>Baca Materi Edukasi</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="task-stage-topbar">
+                    <div className="task-step-indicator">
+                      <IconCheckInPulse size={15} active />
+                      <span>
+                        {checkinStep < 3
+                          ? `Check-In JITAI · Pertanyaan ${checkinStep + 1} dari 3`
+                          : 'Hasil Intervensi Adaptif & Rencana TACT'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {(['H1', 'H4', 'H8'] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setSimulatedDay(d)}
+                          className={`sim-day-pill ${simulatedDay === d ? 'active' : ''}`}
+                        >
+                          {d === 'H1' ? 'Hari 1 (DP1)' : d === 'H4' ? 'Hari 4 (DP2)' : 'Hari 8 (DP3)'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                    <div
+                      className="slim-progress-fill"
+                      style={{ width: `${Math.round(((checkinStep + 1) / 4) * 100)}%` }}
+                    />
+                  </div>
+
+                  {checkinStep === 0 && (
+                    <div className="task-stage-card panel tint-sky">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="mockup-item-code">Variabel 1 · PR</span>
+                        <span className="pill sky">Perceived Risk</span>
+                      </div>
+                      <h2 style={{ fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.45 }}>
+                        Seberapa penting bagi kamu untuk mengetahui status kesehatan reproduksimu saat ini?
+                      </h2>
+                      <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 'var(--radius-inner)', border: '1.5px solid var(--border)' }}>
+                        <div className="likert-circles-row">
+                          {[1, 2, 3, 4, 5].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`likert-circle-btn ${v === microCheckinScores.pr ? 'active' : ''}`}
+                              style={{ height: 50, fontSize: 17 }}
+                              onClick={() => {
+                                setMicroCheckinScores((prev) => ({ ...prev, pr: v }));
+                                setTimeout(() => setCheckinStep(1), 180);
+                              }}
+                            >
+                              {v}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="likert-anchors-row" style={{ marginTop: 8 }}>
+                          <span>1 · Sangat Rendah</span>
+                          <span>5 · Sangat Tinggi</span>
+                        </div>
+                      </div>
+                      <div className="task-nav-footer">
+                        <span style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>Waktu pengisian &lt; 60 detik</span>
+                        <button type="button" className="btn primary" onClick={() => setCheckinStep(1)}>
+                          <span>Lanjut Pertanyaan 2</span>
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {checkinStep === 1 && (
+                    <div className="task-stage-card panel tint-lilac">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="mockup-item-code">Variabel 2 · PC</span>
+                        <span className="pill lilac">Privacy Concern</span>
+                      </div>
+                      <h2 style={{ fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.45 }}>
+                        Seberapa besar kekhawatiranmu terhadap kerahasiaan data atau privasi perangkat saat mencari informasi kesehatan?
+                      </h2>
+                      <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 'var(--radius-inner)', border: '1.5px solid var(--border)' }}>
+                        <div className="likert-circles-row">
+                          {[1, 2, 3, 4, 5].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`likert-circle-btn ${v === microCheckinScores.pc ? 'active' : ''}`}
+                              style={{ height: 50, fontSize: 17 }}
+                              onClick={() => {
+                                setMicroCheckinScores((prev) => ({ ...prev, pc: v }));
+                                setTimeout(() => setCheckinStep(2), 180);
+                              }}
+                            >
+                              {v}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="likert-anchors-row" style={{ marginTop: 8 }}>
+                          <span>1 · Sangat Tenang</span>
+                          <span>5 · Sangat Khawatir</span>
+                        </div>
+                      </div>
+                      <div className="task-nav-footer">
+                        <button type="button" className="btn" onClick={() => setCheckinStep(0)}>
+                          <ChevronLeft size={15} />
+                          <span>Sebelumnya</span>
+                        </button>
+                        <button type="button" className="btn primary" onClick={() => setCheckinStep(2)}>
+                          <span>Lanjut Pertanyaan 3</span>
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {checkinStep === 2 && (
+                    <div className="task-stage-card panel tint-mint">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="mockup-item-code">Variabel 3 · SE</span>
+                        <span className="pill mint">Testing Self-Efficacy</span>
+                      </div>
+                      <h2 style={{ fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.45 }}>
+                        Seberapa yakin kamu mampu melakukan skrining mandiri OraQuick® secara benar sesuai petunjuk?
+                      </h2>
+                      <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 'var(--radius-inner)', border: '1.5px solid var(--border)' }}>
+                        <div className="likert-circles-row">
+                          {[1, 2, 3, 4, 5].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`likert-circle-btn ${v === microCheckinScores.se ? 'active' : ''}`}
+                              style={{ height: 50, fontSize: 17 }}
+                              onClick={() => setMicroCheckinScores((prev) => ({ ...prev, se: v }))}
+                            >
+                              {v}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="likert-anchors-row" style={{ marginTop: 8 }}>
+                          <span>1 · Sangat Ragu</span>
+                          <span>5 · Sangat Yakin</span>
+                        </div>
+                      </div>
+                      <div className="task-nav-footer">
+                        <button type="button" className="btn" onClick={() => setCheckinStep(1)}>
+                          <ChevronLeft size={15} />
+                          <span>Sebelumnya</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn primary"
+                          disabled={checkinSubmitting}
+                          onClick={handleSubmitMicroCheckin}
+                        >
+                          <Check size={16} />
+                          <span>{checkinSubmitting ? 'Mengevaluasi JITAI...' : 'Evaluasi Keputusan JITAI'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {checkinStep === 3 && (
+                    <div className="task-stage-card">
+                      {lastJitaiDecision && (
+                        <div className="panel tint-mint" style={{ padding: '18px 20px', boxShadow: 'none' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                            <span className="pill mint">Keputusan JITAI · Kategori {lastJitaiDecision.ruleMatched}</span>
+                            <span className="pill sky">{lastJitaiDecision.interventionCategory}</span>
+                          </div>
+                          <h2 style={{ fontSize: 19, fontWeight: 800, margin: '4px 0' }}>{lastJitaiDecision.title}</h2>
+                          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)' }}>{lastJitaiDecision.summary}</p>
+                        </div>
+                      )}
+
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: 15.5, marginBottom: 10 }}>
+                          Komitmen Rencana Mandiri TACT (Target · Action · Context · Time)
+                        </div>
+                        <div className="sheet-grid">
+                          <div className="col-6">
+                            <div className="panel tint-lemon" style={{ padding: '13px 15px', boxShadow: 'none', height: '100%' }}>
+                              <strong style={{ fontSize: 13 }}>1. Target:</strong>
+                              <span style={{ fontSize: 12.5 }}> Skrining mandiri OraQuick® Rapid HIV-1/2 secara tenang.</span>
+                            </div>
+                          </div>
+                          <div className="col-6">
+                            <div className="panel tint-mint" style={{ padding: '13px 15px', boxShadow: 'none', height: '100%' }}>
+                              <strong style={{ fontSize: 13 }}>2. Action:</strong>
+                              <span style={{ fontSize: 12.5 }}> Usap gusi atas &amp; bawah 1x, baca menit ke-20 s/d 40.</span>
+                            </div>
+                          </div>
+                          <div className="col-6">
+                            <div className="panel tint-sky" style={{ padding: '13px 15px', boxShadow: 'none', height: '100%' }}>
+                              <strong style={{ fontSize: 13 }}>3. Context:</strong>
+                              <span style={{ fontSize: 12.5 }}> Ruang pribadi aman + tombol Sembunyikan siap dipakai.</span>
+                            </div>
+                          </div>
+                          <div className="col-6">
+                            <div className="panel tint-peach" style={{ padding: '13px 15px', boxShadow: 'none', height: '100%' }}>
+                              <strong style={{ fontSize: 13 }}>4. Time:</strong>
+                              <span style={{ fontSize: 12.5 }}> Puasa makan/minum 15–30 menit &amp; cek masa jendela 12 minggu.</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="task-nav-footer">
+                        <button type="button" className="btn" onClick={() => setCheckinStep(0)}>
+                          <RotateCcw size={14} />
+                          <span>Ulangi Check-In</span>
+                        </button>
+                        <button type="button" className="btn primary" onClick={() => setActiveTab('VIDEO')}>
+                          <span>Lanjut ke Video Edukasi</span>
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ===============================================================
+              3. MENU 3: VIDEO EDUKASI (1 PAGE = 1 EPISODE STAGE)
+                 HANYA UNTUK KELOMPOK INTERVENSI X=1 — DI-LOCK UNTUK KONTROL X=0
+             =============================================================== */}
+          {activeTab === 'VIDEO' && (
+            <div className="task-stage-shell wide">
+              {currentUser.groupAllocation === 'CONTROL' ? (
+                <div className="task-stage-card" style={{ textAlign: 'center', maxWidth: 680, margin: '0 auto', padding: '40px 24px' }}>
+                  <div
+                    style={{
+                      width: 68,
+                      height: 68,
+                      borderRadius: 20,
+                      background: 'var(--lemon-pop)',
+                      border: '2px solid var(--border)',
+                      boxShadow: 'var(--shadow-card)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      margin: '0 auto 10px',
+                    }}
+                  >
+                    <Lock size={32} />
+                  </div>
+
+                  <div>
+                    <span className="pill slate" style={{ marginBottom: 10 }}>
+                      Terkunci · Khusus Kelompok Intervensi (X = 1)
+                    </span>
+                    <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 10px' }}>
+                      Video Edukasi Dikunci untuk Kelompok Kontrol (X = 0)
+                    </h1>
+                    <p style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.6, maxWidth: 530, margin: '0 auto' }}>
+                      Sesuai protokol penelitian, rangkaian 28 episode Video Edukasi hanya terbuka bagi peserta Kelompok Intervensi. Kamu tetap dapat mengakses <strong>Materi Bacaan</strong>, <strong>Kuis Pemahaman</strong>, dan <strong>Konsultasi AI</strong> secara penuh.
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <button type="button" className="btn primary" onClick={() => setActiveTab('MODUL')}>
+                      <IconLibrary size={16} active />
+                      <span>Buka Materi Bacaan</span>
+                    </button>
+                    <button type="button" className="btn" onClick={() => setActiveTab('CHATBOT')}>
+                      <IconConsult size={16} />
+                      <span>Tanya Konsultasi AI</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="task-stage-topbar">
+                    <div className="task-step-indicator">
+                      <IconVideoPlay size={15} active />
+                      <span>
+                        Episode {activeVideo.episode} dari {educationalVideos.length} · Ditonton {watchedVideosCount}/28
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn amber"
+                        onClick={() => setVideoPickerOpen(true)}
+                        style={{ height: 36, fontSize: 12.5 }}
+                      >
+                        <ListVideo size={15} />
+                        <span>Pilih Episode (28)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                    <div
+                      className="slim-progress-fill"
+                      style={{ width: `${Math.round((watchedVideosCount / educationalVideos.length) * 100)}%` }}
+                    />
+                  </div>
+
+                  {/* Single-Focus Cinema Card (Tanpa Playlist Panjang yang Memaksa Scroll) */}
+                  <div className="task-stage-card" style={{ padding: '22px' }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                        gap: 22,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div className="video-player-stage" style={{ maxHeight: 450, maxWidth: 270 }}>
+                        <video
+                          key={activeVideo.src}
+                          ref={videoPlayerRef}
+                          className="video-player-element"
+                          src={`${activeVideo.src}#t=0.05`}
+                          controls
+                          playsInline
+                          preload="auto"
+                          autoPlay
+                          onEnded={handleVideoEnded}
+                        >
+                          Peramban Anda tidak mendukung pemutar video HTML5.
+                        </video>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="pill sky">{activeVideo.category}</span>
+                          <span className="pill lemon">Durasi {activeVideo.duration}</span>
+                          {completedVideosMap[activeVideo.id] && (
+                            <span className="pill mint">
+                              <Check size={12} />
+                              <span>Selesai Ditonton</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <h1 style={{ fontSize: 'clamp(20px, 2.3vw, 25px)', fontWeight: 800, margin: 0, lineHeight: 1.3 }}>
+                          {activeVideo.title}
+                        </h1>
+
+                        <p style={{ margin: 0, fontSize: 14.5, color: 'var(--muted)', lineHeight: 1.62 }}>
+                          {activeVideo.description}
+                        </p>
+
+                        <label
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            color: 'var(--text)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={autoPlayNextVideo}
+                            onChange={(e) => setAutoPlayNextVideo(e.target.checked)}
+                            style={{ accentColor: 'var(--accent)', width: 16, height: 16 }}
+                          />
+                          <span>Putar otomatis ke episode berikutnya</span>
+                        </label>
+
+                        <div className="task-nav-footer" style={{ marginTop: 6 }}>
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={selectedVideoIndex === 0}
+                            onClick={() => setSelectedVideoIndex((i) => Math.max(0, i - 1))}
+                          >
+                            <ChevronLeft size={15} />
+                            <span>Sebelumnya</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className={`btn ${completedVideosMap[activeVideo.id] ? 'pos' : ''}`}
+                            onClick={() => handleMarkVideoCompleted(activeVideo.id)}
+                          >
+                            <Check size={15} />
+                            <span>{completedVideosMap[activeVideo.id] ? 'Sudah Selesai' : 'Tandai Selesai'}</span>
+                          </button>
+
+                          {selectedVideoIndex < educationalVideos.length - 1 ? (
+                            <button
+                              type="button"
+                              className="btn primary"
+                              onClick={() =>
+                                setSelectedVideoIndex((i) => Math.min(educationalVideos.length - 1, i + 1))
+                              }
+                            >
+                              <span>Episode Berikutnya</span>
+                              <ChevronRight size={15} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn primary"
+                              onClick={() => setActiveTab('MODUL')}
+                            >
+                              <span>Lanjut ke Materi</span>
+                              <ChevronRight size={15} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Modal Drawer Pemilih 28 Episode */}
+                  {videoPickerOpen && (
+                    <div className="module-modal-overlay" onClick={() => setVideoPickerOpen(false)}>
+                      <div className="module-modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div
+                          style={{
+                            padding: '16px 22px',
+                            borderBottom: '1.5px solid var(--line-soft)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            background: 'var(--raised)',
+                          }}
+                        >
+                          <div>
+                            <span className="eyebrow-label" style={{ marginBottom: 4 }}>28 Episode Lengkap</span>
+                            <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>Pilih Episode Video</h2>
+                          </div>
+                          <button type="button" className="circle-icon-btn" onClick={() => setVideoPickerOpen(false)}>
+                            <X size={16} />
+                          </button>
+                        </div>
+
+                        <div style={{ padding: '14px 18px', overflowY: 'auto', display: 'grid', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6 }}>
+                            {(
+                              [
+                                { code: 'ALL', label: 'Semua (28)' },
+                                { code: 'BAGIAN_1', label: 'Bagian 1 (1–7)' },
+                                { code: 'BAGIAN_2', label: 'Bagian 2 (8–14)' },
+                                { code: 'BAGIAN_3', label: 'Bagian 3 (15–21)' },
+                                { code: 'BAGIAN_4', label: 'Bagian 4 (22–28)' },
+                              ] as const
+                            ).map((tab) => (
+                              <button
+                                key={tab.code}
+                                type="button"
+                                onClick={() => setVideoFilterGroup(tab.code)}
+                                className={`sim-day-pill ${videoFilterGroup === tab.code ? 'active' : ''}`}
+                              >
+                                {tab.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {educationalVideos
+                            .filter((v) => videoFilterGroup === 'ALL' || v.chapterGroup === videoFilterGroup)
+                            .map((video) => {
+                              const realIdx = video.episode - 1;
+                              const isPlaying = realIdx === selectedVideoIndex;
+                              const isWatched = Boolean(completedVideosMap[video.id]);
+                              return (
+                                <button
+                                  key={video.id}
+                                  type="button"
+                                  className={`video-episode-item ${isPlaying ? 'active' : ''}`}
+                                  onClick={() => {
+                                    setSelectedVideoIndex(realIdx);
+                                    setVideoPickerOpen(false);
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                                    <span className={`pill ${isPlaying ? 'lemon' : isWatched ? 'mint' : 'slate'}`}>
+                                      {isWatched ? '✓' : video.episode}
+                                    </span>
+                                    <span style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {video.title}
+                                    </span>
+                                  </div>
+                                  <span style={{ fontFamily: 'var(--font-code)', fontSize: 11.5, color: 'var(--muted)' }}>
+                                    {video.duration}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ===============================================================
+              6. MENU 6: KONSULTASI AI & BANTUAN DARURAT PASCA-TES (1 PAGE = 1 TASK)
              =============================================================== */}
           {activeTab === 'CHATBOT' && (
-            <div>
-              <div className="title-row">
-                <div>
-                  <h1>Chatbot Edukasi</h1>
-                  <p className="sub">
-                    Tanyakan apa pun seputar kesehatan, mitos vs fakta, tata cara
-                    skrining mandiri, maupun hak privasi Anda. Asisten AI siap
-                    membantu secara aman dan rahasia.
-                  </p>
+            <div className="task-stage-shell wide">
+              <div className="task-stage-topbar">
+                <div className="task-step-indicator">
+                  <IconConsult size={15} active />
+                  <span>Konsultasi Rahasia Pendamping AI</span>
                 </div>
-                <div style={{ display: 'flex', gap: 8 }}>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('MODUL')}
-                    className="btn primary"
+                    onClick={() => setSupportModalOpen(true)}
+                    className="btn danger"
+                    style={{ height: 36, fontSize: 12.5 }}
                   >
-                    <span>Lanjut ke Modul</span>
-                    <ChevronRight size={15} />
+                    <IconSupportHeart size={15} active />
+                    <span>Darurat PEP &le;72j &amp; Rujukan PKPR</span>
                   </button>
                 </div>
               </div>
 
-              {/* Chat Container */}
-              <div className="panel chat-panel-shell">
-                {/* Header Chat */}
+              {/* Chat Container Full-Ratio */}
+              <div className="panel chat-panel-shell" style={{ height: 'calc(100dvh - 235px)', minHeight: 430 }}>
                 <div
                   style={{
-                    padding: '14px 20px',
+                    padding: '12px 18px',
                     borderBottom: '2px solid var(--border)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     background: 'var(--surface)',
+                    gap: 8,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div
                       style={{
-                        width: 36,
-                        height: 36,
+                        width: 34,
+                        height: 34,
                         borderRadius: 11,
-                        background: '#a7f3d0',
-                        color: '#0f172a',
-                        border: '2px solid #0f172a',
-                        boxShadow: '2px 2px 0px #0f172a',
+                        background: 'var(--mint-pop)',
+                        color: '#073b2a',
+                        border: '1.5px solid var(--border)',
                         display: 'grid',
                         placeItems: 'center',
                       }}
                     >
-                      <IconCounselorAvatar size={19} />
+                      <IconCounselorAvatar size={18} />
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14, fontFamily: 'var(--font-display)' }}>
-                        Pendamping TepatTes
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 11.5,
-                          color: 'var(--muted)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 5,
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            background: 'var(--positive)',
-                          }}
-                        />
-                        Ruang Konsultasi Terenkripsi
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>Pendamping TepatTes</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--positive)' }} />
+                        <span>Terenkripsi AES-256 · Tanpa Nama Asli</span>
                       </div>
                     </div>
                   </div>
@@ -3989,23 +3526,21 @@ export default function SenyapWebApp() {
                     onClick={handleClearChatHistory}
                     className="btn"
                     style={{ height: 32, padding: '0 10px', fontSize: 12 }}
-                    title="Bersihkan riwayat obrolan"
                   >
                     <RotateCcw size={13} />
                     <span>Hapus Layar</span>
                   </button>
                 </div>
 
-                {/* Body Messages */}
                 <div
                   style={{
                     flex: 1,
                     overflowY: 'auto',
-                    padding: '20px',
+                    padding: '18px',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 14,
-                    background: 'var(--ground)',
+                    gap: 12,
+                    background: 'rgba(255, 255, 255, 0.45)',
                   }}
                 >
                   {messages.map((msg) => (
@@ -4014,85 +3549,39 @@ export default function SenyapWebApp() {
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        alignItems:
-                          msg.sender === 'user' ? 'flex-end' : 'flex-start',
+                        alignItems: msg.sender === 'user' ? 'flex-end' : 'flex-start',
                         gap: 4,
                       }}
                     >
-                      <div
-                        className={
-                          msg.sender === 'user'
-                            ? 'chat-bubble-user'
-                            : 'chat-bubble-ai'
-                        }
-                      >
+                      <div className={msg.sender === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}>
                         {msg.text ? (
                           <>
-                            {msg.sender === 'assistant'
-                              ? renderFormattedChatText(msg.text)
-                              : msg.text}
-                            {msg.isStreaming && (
-                              <span className="streaming-cursor" />
-                            )}
+                            {msg.sender === 'assistant' ? renderFormattedChatText(msg.text) : msg.text}
+                            {msg.isStreaming && <span className="streaming-cursor" />}
                           </>
                         ) : msg.isStreaming ? (
-                          <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              color: 'var(--muted)',
-                              fontSize: 13,
-                              fontStyle: 'italic',
-                            }}
-                          >
-                            <span
-                              style={{
-                                width: 7,
-                                height: 7,
-                                borderRadius: '50%',
-                                background: 'var(--accent)',
-                                animation: 'pulse 1s infinite',
-                              }}
-                            />
+                          <span style={{ fontSize: 13, color: 'var(--muted)', fontStyle: 'italic' }}>
                             Sedang menyiapkan jawaban...
                           </span>
                         ) : (
                           msg.text
                         )}
                       </div>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          color: 'var(--faint)',
-                          padding: '0 4px',
-                        }}
-                      >
-                        {msg.time}
-                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--faint)', padding: '0 4px' }}>{msg.time}</span>
                     </div>
                   ))}
 
-                  {/* Starter Prompt Chips (Muncul saat percakapan baru dimulai) */}
                   {messages.length <= 1 && !chatLoading && (
                     <div style={{ marginTop: 4 }}>
-                      <div
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          color: 'var(--faint)',
-                          marginBottom: 8,
-                          paddingLeft: 2,
-                        }}
-                      >
-                        Pertanyaan yang sering diajukan remaja:
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 8 }}>
+                        Klik pertanyaan cepat:
                       </div>
                       <div className="chat-starter-strip">
                         {[
                           { q: 'Apa perbedaan HIV dan AIDS?', bg: 'var(--sky-card)' },
                           { q: 'Kenapa OraQuick mengusap gusi?', bg: 'var(--peach-card)' },
                           { q: 'Apa arti masa jendela 12 minggu?', bg: 'var(--lilac-card)' },
-                          { q: 'Apakah obrolan saya di sini rahasia?', bg: 'var(--mint-card)' },
+                          { q: 'Apa yang dilakukan jika muncul 2 garis?', bg: 'var(--mint-card)' },
                         ].map((item) => (
                           <button
                             key={item.q}
@@ -4108,43 +3597,10 @@ export default function SenyapWebApp() {
                     </div>
                   )}
 
-                  {chatLoading && !messages.some((m) => m.isStreaming) && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: 'var(--muted)',
-                        fontSize: 13,
-                        fontStyle: 'italic',
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          background: 'var(--accent)',
-                          animation: 'pulse 1s infinite',
-                        }}
-                      />
-                      Asisten sedang menyiapkan jawaban...
-                    </div>
-                  )}
-
                   <div ref={chatEndRef} />
                 </div>
 
-
-
-                {/* Input Area */}
-                <div
-                  style={{
-                    padding: '12px 16px',
-                    background: 'var(--surface)',
-                    borderTop: '1px solid var(--border)',
-                  }}
-                >
+                <div style={{ padding: '10px 14px', background: 'var(--surface)', borderTop: '1.5px solid var(--border)' }}>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -4155,8 +3611,8 @@ export default function SenyapWebApp() {
                     <input
                       type="text"
                       className="input-field"
-                      style={{ border: 0, padding: 0, height: 36 }}
-                      placeholder="Ketik pertanyaan Anda di sini..."
+                      style={{ border: 0, padding: 0, height: 36, background: 'transparent' }}
+                      placeholder="Tulis pertanyaanmu secara anonim di sini..."
                       value={chatInput}
                       onChange={(e) => setChatInput(e.target.value)}
                     />
@@ -4164,9 +3620,9 @@ export default function SenyapWebApp() {
                       type="submit"
                       disabled={!chatInput.trim() || chatLoading}
                       className="btn primary"
-                      style={{ height: 36, padding: '0 14px' }}
+                      style={{ height: 36, padding: '0 16px', borderRadius: 999 }}
                     >
-                      <Send size={15} />
+                      <Send size={14} />
                       <span>Kirim</span>
                     </button>
                   </form>
@@ -4176,982 +3632,418 @@ export default function SenyapWebApp() {
           )}
 
           {/* ===============================================================
-              4. HALAMAN BELAJAR & KUIS (Modul Bacaan + Kuis Formatif 5 Soal)
+              4. MENU 4: MATERI BACAAN (1 PAGE = 1 MICRO-LESSON SLIDE)
              =============================================================== */}
           {activeTab === 'MODUL' && (
-            <div>
-              <div className="title-row">
-                <div>
-                  <div className="section-kicker">Edukasi HIVST Ramah Remaja</div>
-                  <h1>Belajar & Cek Pemahaman</h1>
-                  <p className="sub">
-                    Pelajari materi ringkas berbasis pedoman WHO & Kemenkes RI, lalu uji pemahamanmu lewat kuis singkat tanpa penilaian yang menghakimi.
-                  </p>
-                </div>
-
-                {/* Segmented Switch: Materi Bacaan vs Kuis Pemahaman */}
-                <div className="segmented" style={{ alignSelf: 'flex-start' }}>
-                  <button
-                    type="button"
-                    aria-pressed={learningMode === 'BACAAN'}
-                    onClick={() => setLearningMode('BACAAN')}
-                  >
-                    Materi Bacaan (4)
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={learningMode === 'KUIS'}
-                    onClick={() => setLearningMode('KUIS')}
-                  >
-                    Kuis Singkat (5 Soal)
-                  </button>
-                </div>
-              </div>
-
-              {learningMode === 'BACAAN' ? (
+            <div className="task-stage-shell wide">
+              {!selectedModule ? (
                 <>
-                  {/* Filter Kategori Modul */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      overflowX: 'auto',
-                      paddingBottom: 14,
-                      marginBottom: 8,
-                    }}
-                  >
-                    {[
-                      { id: 'ALL', label: 'Semua Materi' },
-                      { id: 'Kesehatan Dasar', label: 'Dasar & Pencegahan' },
-                      { id: 'Panduan Praktis', label: 'Kit OraQuick®' },
-                      { id: 'Interpretasi Hasil', label: 'Garis Hasil & Masa Jendela' },
-                      { id: 'Privasi & Rujukan', label: 'Privasi & PKPR' },
-                    ].map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setModuleCategoryFilter(cat.id)}
-                        className={`sim-day-pill ${
-                          moduleCategoryFilter === cat.id ? 'active' : ''
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
+                  <div className="task-stage-topbar">
+                    <div className="task-step-indicator">
+                      <IconLibrary size={15} active />
+                      <span>Pilih 1 Modul Bacaan ({Object.values(completedModules).filter(Boolean).length}/4 Selesai)</span>
+                    </div>
+
+                    <button type="button" className="btn primary" onClick={() => setActiveTab('KUIS')} style={{ height: 36, fontSize: 12.5 }}>
+                      <IconQuizCheck size={15} active />
+                      <span>Lanjut ke Kuis 5 Soal</span>
+                    </button>
                   </div>
 
-                  {/* Grid Kartu Modul */}
                   <div className="sheet-grid">
-                    {modulesData
-                      .filter(
-                        (m) =>
-                          moduleCategoryFilter === 'ALL' ||
-                          m.category === moduleCategoryFilter
-                      )
-                      .map((module) => {
-                        const isDone = completedModules[module.id];
-                        const modColorClass =
-                          module.id === 'MOD-01'
-                            ? 'mod-sky'
-                            : module.id === 'MOD-02'
-                            ? 'mod-peach'
-                            : module.id === 'MOD-03'
-                            ? 'mod-lilac'
-                            : 'mod-mint';
-                        const modPillClass =
-                          module.id === 'MOD-01'
-                            ? 'sky'
-                            : module.id === 'MOD-02'
-                            ? 'peach'
-                            : module.id === 'MOD-03'
-                            ? 'lilac'
-                            : 'mint';
-                        return (
-                          <div key={module.id} className="col-6">
-                            <div className={`module-card ${modColorClass}`}>
-                              <div>
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    gap: 8,
-                                    marginBottom: 12,
-                                  }}
-                                >
-                                  <span className={`pill ${modPillClass}`}>{module.code}</span>
-                                  <div
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: 6,
-                                    }}
-                                  >
-                                    <span
-                                      style={{
-                                        fontSize: 12,
-                                        color: 'var(--muted)',
-                                        fontWeight: 600,
-                                      }}
-                                    >
-                                      {module.readTime}
+                    {modulesData.map((module) => {
+                      const isDone = completedModules[module.id];
+                      const modColorClass =
+                        module.id === 'MOD-01'
+                          ? 'mod-sky'
+                          : module.id === 'MOD-02'
+                          ? 'mod-peach'
+                          : module.id === 'MOD-03'
+                          ? 'mod-lilac'
+                          : 'mod-mint';
+                      const modPillClass =
+                        module.id === 'MOD-01'
+                          ? 'sky'
+                          : module.id === 'MOD-02'
+                          ? 'peach'
+                          : module.id === 'MOD-03'
+                          ? 'lilac'
+                          : 'mint';
+
+                      return (
+                        <div key={module.id} className="col-6">
+                          <div className={`module-card ${modColorClass}`}>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+                                <span className={`pill ${modPillClass}`}>{module.code}</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
+                                    {module.readTime}
+                                  </span>
+                                  {isDone && (
+                                    <span className="pill mint" style={{ height: 22, fontSize: 11 }}>
+                                      <Check size={11} />
+                                      <span>Selesai</span>
                                     </span>
-                                    {isDone && (
-                                      <span
-                                        className="pill pos"
-                                        style={{
-                                          height: 22,
-                                          fontSize: 11,
-                                          padding: '0 8px',
-                                        }}
-                                      >
-                                        <Check size={11} />
-                                        <span>Selesai</span>
-                                      </span>
-                                    )}
-                                  </div>
+                                  )}
                                 </div>
-
-                                <h3
-                                  style={{
-                                    fontSize: 18,
-                                    fontWeight: 800,
-                                    color: 'var(--text)',
-                                    margin: '0 0 8px',
-                                    letterSpacing: '-0.02em',
-                                  }}
-                                >
-                                  {module.title}
-                                </h3>
-
-                                <p
-                                  style={{
-                                    fontSize: 14,
-                                    color: 'var(--muted)',
-                                    margin: 0,
-                                    lineHeight: 1.58,
-                                  }}
-                                >
-                                  {module.summary}
-                                </p>
                               </div>
 
-                              <div
-                                style={{
-                                  paddingTop: 14,
-                                  borderTop: '1.5px solid var(--rule)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: 8,
+                              <h2 style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px' }}>
+                                {module.title}
+                              </h2>
+                              <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
+                                {module.summary}
+                              </p>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, borderTop: '1.5px solid var(--rule)' }}>
+                              <span className="pill slate">{module.sections.length} Bagian Singkat</span>
+                              <button
+                                type="button"
+                                className="btn primary"
+                                onClick={() => {
+                                  setSelectedModule(module);
+                                  setActiveModuleSlide(0);
                                 }}
+                                style={{ height: 36, fontSize: 13 }}
                               >
-                                <span className="pill teal">{module.category}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedModule(module)}
-                                  className="btn primary"
-                                  style={{ height: 36, fontSize: 13 }}
-                                >
-                                  <BookOpen size={14} />
-                                  <span>Baca Materi</span>
-                                </button>
-                              </div>
+                                <BookOpen size={14} />
+                                <span>Mulai Baca</span>
+                              </button>
                             </div>
                           </div>
-                        );
-                      })}
-                  </div>
-
-                  {/* Callout Ajak Coba Kuis Formatif */}
-                  <div
-                    className="panel tint-teal"
-                    style={{
-                      marginTop: 22,
-                      padding: '20px 24px',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 14,
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 3 }}>
-                        Ingin cek pemahamanmu dengan santai?
-                      </div>
-                      <div style={{ fontSize: 13.5, color: 'var(--muted)' }}>
-                        Ada 5 pertanyaan singkat seputar cara baca garis C/T, masa jendela 12 minggu, dan hak privasi remaja.
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn primary"
-                      onClick={() => setLearningMode('KUIS')}
-                    >
-                      <span>Mulai Kuis Singkat</span>
-                      <ChevronRight size={15} />
-                    </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </>
               ) : (
-                /* MODE KUIS FORMATIF 5 SOAL NON-MENGHAKIMI */
-                <div className="quiz-shell">
-                  {!quizCompleted ? (
-                    (() => {
-                      const activeQ =
-                        formativeQuizQuestions[quizIndex] || formativeQuizQuestions[0];
-                      const chosenLetter = quizSelections[activeQ.id];
-                      const chosenOption = activeQ.options.find(
-                        (o) => o.letter === chosenLetter
-                      );
-                      const isAnswered = Boolean(chosenLetter);
-                      const isCorrectChoice = Boolean(chosenOption?.isCorrect);
-                      const progressPct = Math.round(
-                        ((quizIndex + 1) / formativeQuizQuestions.length) * 100
-                      );
+                /* PEMBACA 1 LAYAR = 1 SUB-BAB (STEP-BY-STEP TANPA DINDING TEKS PANJANG) */
+                (() => {
+                  const totalSlides = selectedModule.sections.length + 1; // sections + 1 slide ringkasan
+                  const isSummarySlide = activeModuleSlide >= selectedModule.sections.length;
+                  const currentSection = selectedModule.sections[activeModuleSlide];
+                  const slidePct = Math.round(((activeModuleSlide + 1) / totalSlides) * 100);
 
-                      return (
-                        <div className="panel">
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 10,
-                              marginBottom: 10,
-                              flexWrap: 'wrap',
-                            }}
-                          >
-                            <button
-                              type="button"
-                              className="btn"
-                              disabled={quizIndex === 0}
-                              onClick={() => setQuizIndex((i) => Math.max(0, i - 1))}
-                              style={{ height: 34, padding: '0 12px', fontSize: 12.5 }}
-                            >
-                              <ChevronLeft size={14} />
-                              <span>Soal Sebelumnya</span>
-                            </button>
+                  return (
+                    <div className="task-stage-shell">
+                      <div className="task-stage-topbar">
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setSelectedModule(null)}
+                          style={{ height: 35, fontSize: 12.5 }}
+                        >
+                          <ChevronLeft size={15} />
+                          <span>Daftar Modul</span>
+                        </button>
 
-                            <span style={{ fontSize: 13, fontWeight: 800 }}>
-                              Pertanyaan {quizIndex + 1} dari {formativeQuizQuestions.length} ·{' '}
-                              <span style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-code)' }}>
-                                {progressPct}%
+                        <span className="task-step-indicator">
+                          <span>
+                            {selectedModule.code} · Bagian {activeModuleSlide + 1} dari {totalSlides}
+                          </span>
+                        </span>
+                      </div>
+
+                      <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                        <div className="slim-progress-fill" style={{ width: `${slidePct}%` }} />
+                      </div>
+
+                      <div className="task-stage-card">
+                        {!isSummarySlide && currentSection ? (
+                          <>
+                            <div>
+                              <span className="eyebrow-label" style={{ marginBottom: 8 }}>
+                                {selectedModule.title}
                               </span>
-                            </span>
-
-                            <button
-                              type="button"
-                              className="btn"
-                              onClick={() => setLearningMode('BACAAN')}
-                              style={{ height: 34, padding: '0 12px', fontSize: 12.5 }}
-                            >
-                              <span>Ke Materi</span>
-                            </button>
-                          </div>
-
-                          <div className="slim-progress-track" style={{ marginBottom: 20 }}>
-                            <div
-                              className="slim-progress-fill"
-                              style={{ width: `${progressPct}%` }}
-                            />
-                          </div>
-
-                          <h2
-                            style={{
-                              fontSize: 19,
-                              fontWeight: 800,
-                              lineHeight: 1.42,
-                              margin: '0 0 18px',
-                              letterSpacing: '-0.02em',
-                            }}
-                          >
-                            {activeQ.question}
-                          </h2>
-
-                          <div style={{ display: 'grid', gap: 11 }}>
-                            {activeQ.options.map((opt) => {
-                              const isPicked = chosenLetter === opt.letter;
-                              let stateClass = '';
-                              if (isAnswered) {
-                                if (opt.isCorrect) stateClass = 'correct';
-                                else if (isPicked && !opt.isCorrect) stateClass = 'incorrect';
-                              }
-
-                              return (
-                                <button
-                                  key={opt.letter}
-                                  type="button"
-                                  className={`quiz-option-btn ${stateClass}`}
-                                  onClick={() =>
-                                    setQuizSelections((prev) => ({
-                                      ...prev,
-                                      [activeQ.id]: opt.letter,
-                                    }))
-                                  }
-                                >
-                                  <span className="quiz-option-letter">{opt.letter}</span>
-                                  <span
-                                    style={{
-                                      fontSize: 14.5,
-                                      fontWeight: 700,
-                                      lineHeight: 1.5,
-                                      paddingTop: 2,
-                                    }}
-                                  >
-                                    {opt.text}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {isAnswered && (
-                            <div
-                              className={`quiz-feedback-box ${
-                                isCorrectChoice ? 'is-correct' : 'is-gentle'
-                              }`}
-                            >
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: 8,
-                                  marginBottom: 6,
-                                }}
-                              >
-                                <span
-                                  className={`pill ${isCorrectChoice ? 'pos' : 'warn'}`}
-                                >
-                                  {isCorrectChoice ? (
-                                    <>
-                                      <Check size={12} />
-                                      <span>Sip, kamu menangkap intinya!</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Info size={12} />
-                                      <span>Nggak apa-apa—ini bagian penting</span>
-                                    </>
-                                  )}
-                                </span>
-                              </div>
-
+                              <h2 style={{ fontSize: 'clamp(19px, 2.3vw, 24px)', fontWeight: 800, margin: '0 0 12px' }}>
+                                {currentSection.heading}
+                              </h2>
                               <p
                                 style={{
-                                  margin: '0 0 14px',
-                                  fontSize: 14,
-                                  lineHeight: 1.6,
+                                  fontSize: 15,
+                                  lineHeight: 1.72,
                                   color: 'var(--text)',
+                                  margin: 0,
+                                  whiteSpace: 'pre-line',
                                 }}
                               >
-                                {activeQ.explanation}
+                                {currentSection.body}
                               </p>
-
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: 10,
-                                  flexWrap: 'wrap',
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  className="btn"
-                                  onClick={() => {
-                                    const related = modulesData.find(
-                                      (m) => m.id === activeQ.relatedModuleId
-                                    );
-                                    if (related) setSelectedModule(related);
-                                  }}
-                                  style={{ height: 36, fontSize: 12.5 }}
-                                >
-                                  <BookOpen size={14} />
-                                  <span>Baca Materinya</span>
-                                </button>
-
-                                {quizIndex < formativeQuizQuestions.length - 1 ? (
-                                  <button
-                                    type="button"
-                                    className="btn primary"
-                                    onClick={() => setQuizIndex((i) => i + 1)}
-                                    style={{ height: 38 }}
-                                  >
-                                    <span>Lanjut Soal Berikutnya</span>
-                                    <ChevronRight size={15} />
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="btn primary"
-                                    onClick={() => setQuizCompleted(true)}
-                                    style={{ height: 38 }}
-                                  >
-                                    <span>Lihat Ringkasan Pemahaman</span>
-                                    <ChevronRight size={15} />
-                                  </button>
-                                )}
-                              </div>
                             </div>
+                          </>
+                        ) : (
+                          <div className="panel tint-lemon" style={{ padding: '20px 22px', boxShadow: 'none' }}>
+                            <span className="pill lemon" style={{ marginBottom: 10 }}>
+                              Ringkasan Inti · {selectedModule.code}
+                            </span>
+                            <h2 style={{ fontSize: 21, fontWeight: 800, margin: '0 0 10px' }}>
+                              Poin Kunci yang Perlu Kamu Ingat
+                            </h2>
+                            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 8, fontSize: 14.5, fontWeight: 600, lineHeight: 1.6 }}>
+                              {selectedModule.keyTakeaways.map((pt, i) => (
+                                <li key={i}>{pt}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <div className="task-nav-footer">
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={activeModuleSlide === 0}
+                            onClick={() => setActiveModuleSlide((s) => Math.max(0, s - 1))}
+                          >
+                            <ChevronLeft size={15} />
+                            <span>Bagian Sebelumnya</span>
+                          </button>
+
+                          {!isSummarySlide ? (
+                            <button
+                              type="button"
+                              className="btn primary"
+                              onClick={() => setActiveModuleSlide((s) => s + 1)}
+                            >
+                              <span>Lanjut Bagian Berikutnya</span>
+                              <ChevronRight size={15} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn primary"
+                              onClick={() => {
+                                setCompletedModules((prev) => ({
+                                  ...prev,
+                                  [selectedModule.id]: true,
+                                }));
+                                void fetch('/api/state', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    action: 'COMPLETE_MODULE',
+                                    token: currentUser.token,
+                                    groupAllocation: currentUser.groupAllocation,
+                                    moduleId: selectedModule.id,
+                                    completed: true,
+                                  }),
+                                }).catch(() => {});
+                                showToast(`${selectedModule.code} selesai dibaca!`);
+                                setSelectedModule(null);
+                              }}
+                            >
+                              <Check size={16} />
+                              <span>Tandai Selesai &amp; Kembali</span>
+                            </button>
                           )}
                         </div>
-                      );
-                    })()
-                  ) : (
-                    <div className="panel">
-                      <div style={{ textAlign: 'center', padding: '10px 0 18px' }}>
-                        <span className="eyebrow-label" style={{ marginBottom: 10 }}>
-                          Ringkasan Cek Pemahaman
-                        </span>
-                        <h2 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 8px' }}>
-                          Skor Pemahaman: {quizScoreCount} dari {formativeQuizQuestions.length}
-                        </h2>
-                        <p
-                          style={{
-                            fontSize: 14.5,
-                            color: 'var(--muted)',
-                            maxWidth: 520,
-                            margin: '0 auto',
-                          }}
-                        >
-                          {quizScoreCount >= 4
-                            ? 'Mantap! Kamu sudah memahami prinsip dasar skrining mandiri OraQuick® dan langkah aman setelah membaca hasil.'
-                            : 'Terima kasih sudah mencoba! Tidak masalah jika belum hafal semuanya—kamu bisa mengulang kuis atau membuka modul kapan saja dengan tenang.'}
-                        </p>
-                      </div>
-
-                      <div
-                        className="panel tint-amber"
-                        style={{ padding: '18px 20px', marginBottom: 20, boxShadow: 'none' }}
-                      >
-                        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 8 }}>
-                          Tiga Hal yang Wajib Selalu Diingat:
-                        </div>
-                        <ul
-                          style={{
-                            margin: 0,
-                            paddingLeft: 18,
-                            display: 'grid',
-                            gap: 6,
-                            fontSize: 13.5,
-                            lineHeight: 1.55,
-                          }}
-                        >
-                          <li>
-                            <strong>2 Garis (C &amp; T, walau T samar) = Reaktif:</strong> Tarik napas, ini belum diagnosis akhir. Segera lanjutkan tes konfirmasi di Puskesmas/PKPR atau rumah sakit.
-                          </li>
-                          <li>
-                            <strong>Tanpa Garis C = Invalid:</strong> Jangan disimpulkan negatif; skrining tidak sah dan harus diulang dengan kit baru (baca hasil hanya di menit ke-20 s/d 40).
-                          </li>
-                          <li>
-                            <strong>Masa Jendela 12 Minggu:</strong> Hasil 1 garis C (Nonreaktif) belum menyingkirkan paparan yang baru terjadi dalam 12 minggu terakhir.
-                          </li>
-                        </ul>
-                      </div>
-
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'center',
-                          gap: 10,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={() => {
-                            setQuizSelections({});
-                            setQuizIndex(0);
-                            setQuizCompleted(false);
-                          }}
-                        >
-                          <RotateCcw size={14} />
-                          <span>Ulangi Kuis</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={() => setLearningMode('BACAAN')}
-                        >
-                          <BookOpen size={14} />
-                          <span>Kembali ke Materi</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn primary"
-                          onClick={() => setActiveTab('BANTUAN')}
-                        >
-                          <HeartHandshake size={15} />
-                          <span>Lihat Panduan Pasca-Tes &amp; Bantuan</span>
-                        </button>
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* MODAL PEMBACA MODUL LENGKAP */}
-              {selectedModule && (
-                <div
-                  className="module-modal-overlay"
-                  onClick={() => setSelectedModule(null)}
-                >
-                  <div
-                    className="module-modal-content"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div
-                      style={{
-                        padding: '18px 24px',
-                        borderBottom: '1.5px solid var(--line-soft)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        background: 'var(--raised)',
-                      }}
-                    >
-                      <div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            marginBottom: 5,
-                          }}
-                        >
-                          <span className="pill cobalt">{selectedModule.code}</span>
-                          <span className="pill teal">{selectedModule.readTime}</span>
-                        </div>
-                        <h2
-                          style={{
-                            fontSize: 18,
-                            fontWeight: 800,
-                            margin: 0,
-                            color: 'var(--text)',
-                          }}
-                        >
-                          {selectedModule.title}
-                        </h2>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <button
-                          type="button"
-                          onClick={() => setIsStealthMode(true)}
-                          className="disguise-pill-btn"
-                        >
-                          <IconStealth size={13} />
-                          <span>Sembunyikan</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedModule(null)}
-                          className="circle-icon-btn"
-                          aria-label="Tutup bacaan"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: '24px',
-                        overflowY: 'auto',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 20,
-                      }}
-                    >
-                      {selectedModule.sections.map((sec, i) => (
-                        <div key={i}>
-                          <h4
-                            style={{
-                              fontSize: 15.5,
-                              fontWeight: 800,
-                              color: 'var(--accent-text)',
-                              margin: '0 0 8px',
-                            }}
-                          >
-                            {sec.heading}
-                          </h4>
-                          <p
-                            style={{
-                              fontSize: 14.5,
-                              color: 'var(--text)',
-                              margin: 0,
-                              lineHeight: 1.68,
-                              whiteSpace: 'pre-line',
-                            }}
-                          >
-                            {sec.body}
-                          </p>
-                        </div>
-                      ))}
-
-                      <div
-                        className="panel tint-amber"
-                        style={{ padding: '16px 18px', boxShadow: 'none' }}
-                      >
-                        <div
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: 800,
-                            marginBottom: 8,
-                          }}
-                        >
-                          Poin Kunci yang Perlu Diingat:
-                        </div>
-                        <ul
-                          style={{
-                            margin: 0,
-                            paddingLeft: 18,
-                            fontSize: 13.5,
-                            fontWeight: 600,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          {selectedModule.keyTakeaways.map((point, pIdx) => (
-                            <li key={pIdx}>{point}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: '14px 24px',
-                        borderTop: '1.5px solid var(--line-soft)',
-                        background: 'var(--raised)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 10,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextState = !completedModules[selectedModule.id];
-                          setCompletedModules((prev) => ({
-                            ...prev,
-                            [selectedModule.id]: nextState,
-                          }));
-                          void fetch('/api/state', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              action: 'COMPLETE_MODULE',
-                              token: currentUser.token,
-                              groupAllocation: currentUser.groupAllocation,
-                              moduleId: selectedModule.id,
-                              completed: nextState,
-                            }),
-                          }).catch(() => {});
-                          showToast(
-                            !nextState
-                              ? 'Status modul diubah menjadi belum selesai.'
-                              : 'Selamat! Kamu telah menyelesaikan modul ini.'
-                          );
-                        }}
-                        className={`btn ${
-                          completedModules[selectedModule.id] ? 'pos' : 'cobalt'
-                        }`}
-                      >
-                        <Check size={15} />
-                        <span>
-                          {completedModules[selectedModule.id]
-                            ? 'Telah Selesai Dibaca'
-                            : 'Tandai Selesai Dibaca'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setSelectedModule(null)}
-                        className="btn primary"
-                      >
-                        Selesai &amp; Tutup
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                  );
+                })()
               )}
             </div>
           )}
 
           {/* ===============================================================
-              5. HALAMAN BANTUAN & RUJUKAN PASCA-TES (PEP <=72 Jam & Triase Hasil)
+              5. MENU 5: KUIS PEMAHAMAN FORMATIF (1 PAGE = 1 QUESTION)
              =============================================================== */}
-          {activeTab === 'BANTUAN' && (
-            <div>
-              <div className="title-row">
-                <div>
-                  <div className="section-kicker">Setelah Membaca Hasil &amp; Situasi Mendesak</div>
-                  <h1>Bantuan &amp; Langkah Lanjut yang Tenang</h1>
-                  <p className="sub">
-                    Panduan jelas tanpa menghakimi setelah membaca garis alat tes mandiri, informasi darurat pasca-paparan, serta rujukan ramah remaja PKPR.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => setActiveTab('CHATBOT')}
-                >
-                  <IconConsult size={16} active />
-                  <span>Tanya Pendamping AI</span>
-                </button>
-              </div>
+          {activeTab === 'KUIS' && (
+            <div className="task-stage-shell">
+              {!quizCompleted ? (
+                (() => {
+                  const activeQ = formativeQuizQuestions[quizIndex] || formativeQuizQuestions[0];
+                  const chosenLetter = quizSelections[activeQ.id];
+                  const chosenOption = activeQ.options.find((o) => o.letter === chosenLetter);
+                  const isAnswered = Boolean(chosenLetter);
+                  const isCorrectChoice = Boolean(chosenOption?.isCorrect);
+                  const progressPct = Math.round(((quizIndex + 1) / formativeQuizQuestions.length) * 100);
 
-              <div className="support-hero-grid">
-                <div className="panel tint-amber" style={{ justifyContent: 'space-between', gap: 16 }}>
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        marginBottom: 12,
-                      }}
-                    >
-                      <span className="pill warn">Penting &amp; Peka Waktu</span>
-                      <span
-                        className="triage-badge-num"
-                        style={{ background: '#ffe28a', color: '#182235' }}
-                      >
-                        &le; 72 JAM
-                      </span>
-                    </div>
-                    <h2 style={{ fontSize: 19, fontWeight: 800, margin: '0 0 8px' }}>
-                      Baru mengalami paparan berisiko dalam 72 jam terakhir?
-                    </h2>
-                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text)' }}>
-                      Jangan menunggu masa jendela 12 minggu atau hanya mengandalkan self-test. Segera datangi IGD Rumah Sakit atau Puskesmas rujukan HIV untuk menanyakan <strong>PEP (Post-Exposure Prophylaxis)</strong> — paling efektif diberikan sesegera mungkin (ideal &lt; 24 jam, maksimal 72 jam setelah paparan).
+                  return (
+                    <>
+                      <div className="task-stage-topbar">
+                        <div className="task-step-indicator">
+                          <IconQuizCheck size={15} active />
+                          <span>
+                            Kuis Pemahaman · Soal {quizIndex + 1} dari {formativeQuizQuestions.length}
+                          </span>
+                        </div>
+                        <span className="pill lilac">{progressPct}% Selesai</span>
+                      </div>
+
+                      <div className="slim-progress-track" style={{ marginBottom: 0 }}>
+                        <div className="slim-progress-fill" style={{ width: `${progressPct}%` }} />
+                      </div>
+
+                      <div className="task-stage-card">
+                        <h1 style={{ fontSize: 'clamp(18px, 2.2vw, 22px)', fontWeight: 800, lineHeight: 1.42, margin: 0 }}>
+                          {activeQ.question}
+                        </h1>
+
+                        <div style={{ display: 'grid', gap: 10 }}>
+                          {activeQ.options.map((opt) => {
+                            const isPicked = chosenLetter === opt.letter;
+                            let stateClass = '';
+                            if (isAnswered) {
+                              if (opt.isCorrect) stateClass = 'correct';
+                              else if (isPicked && !opt.isCorrect) stateClass = 'incorrect';
+                            }
+
+                            return (
+                              <button
+                                key={opt.letter}
+                                type="button"
+                                className={`quiz-option-btn ${stateClass}`}
+                                onClick={() =>
+                                  setQuizSelections((prev) => ({
+                                    ...prev,
+                                    [activeQ.id]: opt.letter,
+                                  }))
+                                }
+                              >
+                                <span className="quiz-option-letter">{opt.letter}</span>
+                                <span style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.5 }}>
+                                  {opt.text}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {isAnswered && (
+                          <div className={`quiz-feedback-box ${isCorrectChoice ? 'is-correct' : 'is-gentle'}`} style={{ marginTop: 4 }}>
+                            <div style={{ marginBottom: 6 }}>
+                              <span className={`pill ${isCorrectChoice ? 'mint' : 'lemon'}`}>
+                                {isCorrectChoice ? (
+                                  <>
+                                    <Check size={12} />
+                                    <span>Sip, kamu menangkap intinya!</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Info size={12} />
+                                    <span>Nggak apa-apa—ini bagian penting</span>
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.58 }}>{activeQ.explanation}</p>
+                          </div>
+                        )}
+
+                        <div className="task-nav-footer">
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={quizIndex === 0}
+                            onClick={() => setQuizIndex((i) => Math.max(0, i - 1))}
+                          >
+                            <ChevronLeft size={15} />
+                            <span>Sebelumnya</span>
+                          </button>
+
+                          {quizIndex < formativeQuizQuestions.length - 1 ? (
+                            <button
+                              type="button"
+                              className="btn primary"
+                              onClick={() => setQuizIndex((i) => i + 1)}
+                            >
+                              <span>Soal Berikutnya</span>
+                              <ChevronRight size={15} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn primary"
+                              onClick={() => setQuizCompleted(true)}
+                            >
+                              <span>Lihat Hasil Kuis</span>
+                              <ChevronRight size={15} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()
+              ) : (
+                <div className="task-stage-card">
+                  <div style={{ textAlign: 'center' }}>
+                    <span className="pill mint" style={{ marginBottom: 8 }}>Cek Pemahaman Selesai</span>
+                    <h1 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 6px' }}>
+                      Skor Kamu: {quizScoreCount} dari {formativeQuizQuestions.length}
+                    </h1>
+                    <p style={{ margin: '0 auto', maxWidth: 500, fontSize: 14, color: 'var(--muted)' }}>
+                      {quizScoreCount >= 4
+                        ? 'Luar biasa! Kamu sudah memahami cara pakai OraQuick®, cara baca garis C/T, dan masa jendela 12 minggu.'
+                        : 'Terima kasih sudah berlatih! Kamu boleh mengulang kuis atau bertanya langsung ke Konsultasi AI kapan saja.'}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <a
-                      href="https://kemkes.go.id"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn amber"
-                      style={{ textDecoration: 'none' }}
-                    >
-                      <span>Info Layanan Kemenkes</span>
-                      <ExternalLink size={14} />
-                    </a>
-                  </div>
-                </div>
 
-                <div className="panel tint-rose" style={{ justifyContent: 'space-between', gap: 16 }}>
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        marginBottom: 12,
-                      }}
-                    >
-                      <span className="pill rose">Jika Muncul 2 Garis (C &amp; T)</span>
-                      <span
-                        className="triage-badge-num"
-                        style={{ background: '#ffd4da', color: '#6e1825' }}
-                      >
-                        REAKTIF
-                      </span>
-                    </div>
-                    <h2 style={{ fontSize: 19, fontWeight: 800, margin: '0 0 8px' }}>
-                      Tarik napas dulu. Hasil ini belum merupakan diagnosis akhir.
-                    </h2>
-                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--text)' }}>
-                      Skrining mandiri bersifat triase awal. Hasil Reaktif (termasuk jika garis T tipis/samar) harus dikonfirmasi lewat pemeriksaan laboratorium resmi di <strong>Puskesmas (layanan PKPR), klinik, atau rumah sakit</strong>. Bila terbukti positif, terapi ARV sedini mungkin menjaga tubuh tetap sehat.
-                    </p>
+                  <div className="panel tint-lemon" style={{ padding: '16px 18px', boxShadow: 'none' }}>
+                    <strong style={{ fontSize: 14, marginBottom: 6, display: 'block' }}>3 Pengingat Penting:</strong>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, display: 'grid', gap: 5 }}>
+                      <li><strong>2 Garis (C &amp; T) = Reaktif:</strong> Belum vonis akhir, lanjutkan tes konfirmasi di Puskesmas/PKPR.</li>
+                      <li><strong>Tanpa Garis C = Invalid:</strong> Tes tidak sah, ulangi dengan kit baru (baca di menit 20–40).</li>
+                      <li><strong>Masa Jendela 12 Minggu:</strong> Tes cairan gusi butuh hingga 12 minggu untuk mendeteksi paparan baru.</li>
+                    </ul>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+
+                  <div className="task-nav-footer">
                     <button
                       type="button"
-                      onClick={handleCopyCompanionMessage}
-                      className="btn primary"
+                      className="btn"
+                      onClick={() => {
+                        setQuizSelections({});
+                        setQuizIndex(0);
+                        setQuizCompleted(false);
+                      }}
                     >
-                      {companionScriptCopied ? <Check size={15} /> : <Copy size={15} />}
-                      <span>
-                        {companionScriptCopied
-                          ? 'Pesan Tersalin!'
-                          : 'Salin Pesan Minta Ditemani'}
-                      </span>
+                      <RotateCcw size={14} />
+                      <span>Ulangi Kuis</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => setActiveTab('CHATBOT')}
+                    >
+                      <IconConsult size={16} active />
+                      <span>Lanjut ke Konsultasi AI</span>
                     </button>
                   </div>
                 </div>
-              </div>
-
-              <div className="result-triage-grid">
-                <div className="panel tint-mint" style={{ padding: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span className="pill mint">1 Garis di C</span>
-                    <strong style={{ fontSize: 12, fontFamily: 'var(--font-code)', color: 'var(--muted)' }}>
-                      T Kosong
-                    </strong>
-                  </div>
-                  <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: '0 0 6px' }}>
-                    Nonreaktif (Negatif)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
-                    Antibodi tidak terdeteksi saat ini. Bila ada risiko dalam <strong>12 minggu terakhir</strong> (masa jendela), jadwalkan tes ulang setelah genap 12 minggu dan pertahankan langkah pencegahan.
-                  </p>
-                </div>
-
-                <div className="panel tint-coral" style={{ padding: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span className="pill rose">2 Garis (C &amp; T)</span>
-                    <strong style={{ fontSize: 12, fontFamily: 'var(--font-code)', color: 'var(--muted)' }}>
-                      Walau T Samar
-                    </strong>
-                  </div>
-                  <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: '0 0 6px' }}>
-                    Reaktif (Perlu Konfirmasi)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
-                    Jangan mengulang self-test berkali-kali sendirian. Kunjungi layanan ramah remaja PKPR Puskesmas atau klinik untuk tes konfirmasi berstandar nasional secara rahasia.
-                  </p>
-                </div>
-
-                <div className="panel tint-lemon" style={{ padding: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span className="pill lemon">Garis C Kosong</span>
-                    <strong style={{ fontSize: 12, fontFamily: 'var(--font-code)', color: 'var(--muted)' }}>
-                      Tidak Sah
-                    </strong>
-                  </div>
-                  <h3 style={{ fontSize: 16.5, fontWeight: 800, margin: '0 0 6px' }}>
-                    Invalid (Ulangi Kit Baru)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
-                    Jika tidak muncul garis di C (baik ada maupun tidak ada garis di T), alat tidak bekerja semestinya. Hasil tidak bisa dipakai—ulangi dengan kit baru atau cek langsung di Puskesmas.
-                  </p>
-                </div>
-              </div>
-
-              <div className="panel">
-                <div className="panel-header">
-                  <div>
-                    <span className="eyebrow-label" style={{ marginBottom: 5 }}>
-                      Jalur Dukungan Terpercaya
-                    </span>
-                    <h2>Ke Mana Kamu Bisa Mencari Pendampingan?</h2>
-                  </div>
-                </div>
-
-                <div className="sheet-grid">
-                  <div className="col-4">
-                    <div
-                      className="panel tint-teal"
-                      style={{ padding: '18px', height: '100%', boxShadow: 'none' }}
-                    >
-                      <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: '0 0 6px' }}>
-                        1. Puskesmas / Layanan PKPR
-                      </h3>
-                      <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
-                        <strong>Pelayanan Kesehatan Peduli Remaja (PKPR)</strong> tersedia di Puskesmas dengan konselor terlatih yang menjaga kerahasiaan, ramah remaja, dan terjangkau/gratis.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="col-4">
-                    <div
-                      className="panel tint-cobalt"
-                      style={{ padding: '18px', height: '100%', boxShadow: 'none' }}
-                    >
-                      <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: '0 0 6px' }}>
-                        2. Klinik VCT / Rumah Sakit
-                      </h3>
-                      <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
-                        Menyediakan layanan konseling &amp; tes HIV sukarela (KTS/VCT), pemeriksaan konfirmasi resmi, layanan PEP darurat (&le; 72 jam), serta terapi ARV.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="col-4">
-                    <div
-                      className="panel tint-emerald"
-                      style={{
-                        padding: '18px',
-                        height: '100%',
-                        boxShadow: 'none',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                      }}
-                    >
-                      <div>
-                        <h3 style={{ fontSize: 15.5, fontWeight: 800, margin: '0 0 6px' }}>
-                          3. Orang Dewasa / Sahabat Tepercaya
-                        </h3>
-                        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
-                          Pergi ke fasilitas kesehatan sering terasa lebih ringan jika ditemani kakak, konselor sekolah, atau teman dekat yang kamu percaya tanpa perlu membuka detail yang belum siap kamu ceritakan.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCopyCompanionMessage}
-                        className="btn"
-                        style={{ width: '100%', height: 36, fontSize: 12.5 }}
-                      >
-                        <Copy size={13} />
-                        <span>Salin Draf Ajakan Ditemani</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    marginTop: 18,
-                    paddingTop: 14,
-                    borderTop: '1.5px solid var(--rule)',
-                    fontSize: 12,
-                    color: 'var(--faint)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 8,
-                  }}
-                >
-                  <span>
-                    Sumber rujukan: Pedoman WHO HIV Testing Services · Permenkes RI Penanggulangan HIV/AIDS · Petunjuk Resmi OraQuick® HIV Self-Test.
-                  </span>
-                  <a
-                    href="https://global.oraquick.com/taking-the-test"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ color: 'var(--accent-text)', fontWeight: 700, textDecoration: 'none' }}
-                  >
-                    Leaflet Resmi OraQuick® ↗
-                  </a>
-                </div>
-              </div>
+              )}
             </div>
           )}
       </main>
 
-      {/* FLOATING BOTTOM CAPSULE NAVIGATION (AKTIF DI DESKTOP & HP) */}
+      {/* FULL-RATIO 6-MENU FLOATING CAPSULE NAVIGATOR (100% RESPONSIVE LAPTOP & HP) */}
       <div className="floating-capsule-wrap">
-        <nav className="floating-capsule-nav" aria-label="Navigasi utama aplikasi">
+        <nav className="floating-capsule-nav" aria-label="Navigasi utama 6 tugas">
           <button
             type="button"
             className={`capsule-nav-btn ${activeTab === 'KUESIONER' ? 'active' : ''}`}
             onClick={() => setActiveTab('KUESIONER')}
           >
-            <IconSurvey size={18} active={activeTab === 'KUESIONER'} />
+            <IconSurvey size={17} active={activeTab === 'KUESIONER'} />
             <span>Kuesioner</span>
             {questionnaireSubmitted && <span className="capsule-nav-badge" title="Kuesioner tersimpan" />}
+          </button>
+
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'CHECKIN' ? 'active' : ''}`}
+            onClick={() => setActiveTab('CHECKIN')}
+          >
+            <IconCheckInPulse size={17} active={activeTab === 'CHECKIN'} />
+            <span>Check-In</span>
+            {currentUser.groupAllocation === 'CONTROL' && (
+              <span className="capsule-nav-lock hide-on-mobile" title="Khusus Intervensi">
+                <Lock size={11} />
+              </span>
+            )}
           </button>
 
           <button
@@ -5159,8 +4051,13 @@ export default function SenyapWebApp() {
             className={`capsule-nav-btn ${activeTab === 'VIDEO' ? 'active' : ''}`}
             onClick={() => setActiveTab('VIDEO')}
           >
-            <IconVideoPlay size={18} active={activeTab === 'VIDEO'} />
+            <IconVideoPlay size={17} active={activeTab === 'VIDEO'} />
             <span>Video</span>
+            {currentUser.groupAllocation === 'CONTROL' && (
+              <span className="capsule-nav-lock hide-on-mobile" title="Dikunci untuk Kelompok Kontrol">
+                <Lock size={11} />
+              </span>
+            )}
           </button>
 
           <button
@@ -5168,8 +4065,17 @@ export default function SenyapWebApp() {
             className={`capsule-nav-btn ${activeTab === 'MODUL' ? 'active' : ''}`}
             onClick={() => setActiveTab('MODUL')}
           >
-            <IconLibrary size={18} active={activeTab === 'MODUL'} />
-            <span>Belajar</span>
+            <IconLibrary size={17} active={activeTab === 'MODUL'} />
+            <span>Materi</span>
+          </button>
+
+          <button
+            type="button"
+            className={`capsule-nav-btn ${activeTab === 'KUIS' ? 'active' : ''}`}
+            onClick={() => setActiveTab('KUIS')}
+          >
+            <IconQuizCheck size={17} active={activeTab === 'KUIS'} />
+            <span>Kuis</span>
           </button>
 
           <button
@@ -5177,20 +4083,88 @@ export default function SenyapWebApp() {
             className={`capsule-nav-btn ${activeTab === 'CHATBOT' ? 'active' : ''}`}
             onClick={() => setActiveTab('CHATBOT')}
           >
-            <IconConsult size={18} active={activeTab === 'CHATBOT'} />
+            <IconConsult size={17} active={activeTab === 'CHATBOT'} />
             <span>Konsultasi</span>
-          </button>
-
-          <button
-            type="button"
-            className={`capsule-nav-btn ${activeTab === 'BANTUAN' ? 'active' : ''}`}
-            onClick={() => setActiveTab('BANTUAN')}
-          >
-            <IconSupportHeart size={18} active={activeTab === 'BANTUAN'} />
-            <span>Bantuan</span>
           </button>
         </nav>
       </div>
+
+      {/* SHEET MODAL DARURAT PEP <=72 JAM, TRIASE HASIL & RUJUKAN PKPR */}
+      {supportModalOpen && (
+        <div className="module-modal-overlay" onClick={() => setSupportModalOpen(false)}>
+          <div className="module-modal-content" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                padding: '16px 22px',
+                borderBottom: '1.5px solid var(--line-soft)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'var(--raised)',
+              }}
+            >
+              <div>
+                <span className="pill rose" style={{ marginBottom: 4 }}>Panduan Pasca-Tes &amp; Darurat</span>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
+                  Langkah Tenang Setelah Tes &amp; Info PEP &le; 72 Jam
+                </h2>
+              </div>
+              <button type="button" className="circle-icon-btn" onClick={() => setSupportModalOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ padding: '20px 22px', overflowY: 'auto', display: 'grid', gap: 14 }}>
+              <div className="panel tint-lemon" style={{ padding: '16px 18px', boxShadow: 'none' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span className="pill lemon">Darurat Peka Waktu</span>
+                  <strong style={{ fontFamily: 'var(--font-code)', fontSize: 12 }}>&le; 72 JAM</strong>
+                </div>
+                <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
+                  Baru mengalami paparan berisiko dalam 72 jam terakhir?
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                  Segera kunjungi IGD RS atau Puskesmas rujukan untuk menanyakan <strong>PEP (Post-Exposure Prophylaxis)</strong> — efektif bila dimulai sesegera mungkin (&lt; 24–72 jam), jangan menunggu masa jendela 12 minggu.
+                </p>
+              </div>
+
+              <div className="panel tint-coral" style={{ padding: '16px 18px', boxShadow: 'none', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span className="pill rose">Jika Muncul 2 Garis (C &amp; T)</span>
+                  <strong style={{ fontFamily: 'var(--font-code)', fontSize: 12 }}>REAKTIF</strong>
+                </div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>
+                  Tarik napas. Hasil ini belum merupakan vonis diagnosis akhir.
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                  Lanjutkan tes konfirmasi resmi di layanan ramah remaja <strong>PKPR Puskesmas</strong> atau klinik VCT. Kamu bisa menyalin draf pesan di bawah untuk meminta teman/kakak tepercaya menemani.
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" onClick={handleCopyCompanionMessage} className="btn primary" style={{ height: 36, fontSize: 12.5 }}>
+                    {companionScriptCopied ? <Check size={14} /> : <Copy size={14} />}
+                    <span>{companionScriptCopied ? 'Pesan Tersalin!' : 'Salin Pesan Minta Ditemani'}</span>
+                  </button>
+                  <a href="https://kemkes.go.id" target="_blank" rel="noopener noreferrer" className="btn" style={{ height: 36, fontSize: 12.5, textDecoration: 'none' }}>
+                    <span>Info Kemenkes</span>
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+                <div className="panel tint-mint" style={{ padding: '13px', boxShadow: 'none' }}>
+                  <strong style={{ fontSize: 13 }}>1 Garis C (Nonreaktif)</strong>
+                  <span style={{ fontSize: 12.5, marginTop: 4 }}>Negatif saat ini; perhatikan masa jendela 12 minggu.</span>
+                </div>
+                <div className="panel tint-sky" style={{ padding: '13px', boxShadow: 'none' }}>
+                  <strong style={{ fontSize: 13 }}>Garis C Kosong (Invalid)</strong>
+                  <span style={{ fontSize: 12.5, marginTop: 4 }}>Tidak sah; wajib ulangi memakai kit baru.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL PRIVASI SINGKAT (DARI HEADER UTAMA) */}
       {isPrivacyModalOpen && (
