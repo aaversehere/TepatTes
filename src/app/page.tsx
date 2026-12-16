@@ -2683,14 +2683,7 @@ export default function SenyapWebApp() {
                         {qItem.text}
                       </h2>
 
-                      <div
-                        style={{
-                          background: 'var(--surface)',
-                          padding: '18px',
-                          borderRadius: 'var(--radius-inner)',
-                          border: '1.5px solid var(--border)',
-                        }}
-                      >
+                      <div className="likert-option-box">
                         <div className="likert-circles-container">
                           <div className="likert-circles-row">
                             {[1, 2, 3, 4, 5].map((val) => {
@@ -2936,7 +2929,7 @@ export default function SenyapWebApp() {
                       <h2 style={{ fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.45 }}>
                         Seberapa penting bagi kamu untuk mengetahui status kesehatan reproduksimu saat ini?
                       </h2>
-                      <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 'var(--radius-inner)', border: '1.5px solid var(--border)' }}>
+                      <div className="likert-option-box">
                         <div className="likert-circles-row">
                           {[1, 2, 3, 4, 5].map((v) => (
                             <button
@@ -2977,7 +2970,7 @@ export default function SenyapWebApp() {
                       <h2 style={{ fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.45 }}>
                         Seberapa besar kekhawatiranmu terhadap kerahasiaan data atau privasi perangkat saat mencari informasi kesehatan?
                       </h2>
-                      <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 'var(--radius-inner)', border: '1.5px solid var(--border)' }}>
+                      <div className="likert-option-box">
                         <div className="likert-circles-row">
                           {[1, 2, 3, 4, 5].map((v) => (
                             <button
@@ -3021,7 +3014,7 @@ export default function SenyapWebApp() {
                       <h2 style={{ fontSize: 21, fontWeight: 800, margin: 0, lineHeight: 1.45 }}>
                         Seberapa yakin kamu mampu melakukan skrining mandiri OraQuick® secara benar sesuai petunjuk?
                       </h2>
-                      <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 'var(--radius-inner)', border: '1.5px solid var(--border)' }}>
+                      <div className="likert-option-box">
                         <div className="likert-circles-row">
                           {[1, 2, 3, 4, 5].map((v) => (
                             <button
