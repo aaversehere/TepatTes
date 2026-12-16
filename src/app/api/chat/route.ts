@@ -14,9 +14,9 @@ import {
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const token = String(body.token || 'ID-REMAJA-001')
-    .trim()
-    .toUpperCase();
+  const token = String(body.token || 'ID-REMAJA-001').trim();
+  const groupChoice =
+    body.groupAllocation === 'CONTROL' ? 'CONTROL' : 'INTERVENTION';
   const rawMessage = String(body.message || '').trim();
   const wantStream = body.stream !== false;
 
@@ -40,8 +40,9 @@ export async function POST(req: NextRequest) {
       passwordHash: '',
       token,
       tokenHash: token,
-      clusterCode: 'CLUSTER-INT-01',
-      groupAllocation: 'INTERVENTION',
+      clusterCode:
+        groupChoice === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01',
+      groupAllocation: groupChoice,
       consentGiven: true,
       consentAgeCategory: 'ASSENT_15_17',
       parentalConsentWaiver: true,

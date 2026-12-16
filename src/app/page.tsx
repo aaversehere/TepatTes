@@ -867,12 +867,12 @@ export default function SenyapWebApp() {
   const [isStealthMode, setIsStealthMode] = useState<boolean>(false);
   const [sessionSeconds, setSessionSeconds] = useState<number>(257); // 04:17
 
-  // State Interaktif Micro-Check-In JITAI (PR, PC, ST, SE)
+  // State Interaktif Micro-Check-In JITAI (PR, PC, ST, SE) — Mulai Bersih (0 = belum dipilih)
   const [microCheckinScores, setMicroCheckinScores] = useState({
-    pr: 4,
-    pc: 5,
-    st: 2,
-    se: 4,
+    pr: 0,
+    pc: 0,
+    st: 0,
+    se: 0,
   });
   const [lastJitaiDecision, setLastJitaiDecision] = useState<{
     ruleMatched: string;
@@ -896,16 +896,35 @@ export default function SenyapWebApp() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }, [sessionSeconds]);
 
-  // Handler Isi Cepat Jawaban Simulasi (Auto Fill 30 Butir)
-  const handleQuickFillAnswers = () => {
-    const newAnswers: Record<string, number> = {};
+  // Helper Reset Seluruh State Sesi & Kuesioner agar 100% Bersih saat Login / Logout
+  const resetCleanSessionState = () => {
+    const cleanAnswers: Record<string, number> = {};
     questionnaireSeed.constructs.forEach((c) => {
       c.items.forEach((item) => {
-        newAnswers[item.code] = Math.random() > 0.35 ? 4 : 5;
+        cleanAnswers[item.code] = 0;
       });
     });
-    setAnswers(newAnswers);
-    showToast('Jawaban simulasi 30 butir telah diisi.');
+    setAnswers(cleanAnswers);
+    setDemographics({
+      measurementPhase: '',
+      age: '',
+      gender: '',
+      grade: '',
+      priorHivInfo: '',
+      sharedDevice: '',
+    });
+    setQuestionnaireSubmitted(false);
+    setSurveyStep(0);
+    setCheckinStep(0);
+    setMicroCheckinScores({ pr: 0, pc: 0, st: 0, se: 0 });
+    setLastJitaiDecision(null);
+    setCompletedVideosMap({});
+    setCompletedModules({});
+    setSelectedModule(null);
+    setActiveModuleSlide(0);
+    setQuizSelections({});
+    setQuizIndex(0);
+    setQuizCompleted(false);
   };
 
   // Handler Pilih Simulasi Hari
@@ -1214,17 +1233,8 @@ export default function SenyapWebApp() {
 
     localStorage.removeItem('senyap_questionnaire_submission');
     localStorage.removeItem('senyap_answers');
-
-    const cleanAnswers: Record<string, number> = {};
-    questionnaireSeed.constructs.forEach((c) => {
-      c.items.forEach((item) => {
-        cleanAnswers[item.code] = 0;
-      });
-    });
-    setAnswers(cleanAnswers);
-    setDemographics({ measurementPhase: '', age: '', gender: '', grade: '', priorHivInfo: '', sharedDevice: '' });
-    setQuestionnaireSubmitted(false);
-    setSurveyStep(0);
+    localStorage.removeItem('tepattes_completed_videos');
+    resetCleanSessionState();
 
     setLoginUsername(randomUsername);
     setActiveTab('KUESIONER');
@@ -1308,6 +1318,7 @@ export default function SenyapWebApp() {
             action: 'LOG_IN',
             username: trimmedUser,
             password: trimmedPass,
+            groupAllocation: targetGroup,
           }),
         });
         if (res.ok) {
@@ -1339,6 +1350,7 @@ export default function SenyapWebApp() {
       clusterCode: matchedCluster,
     };
 
+    resetCleanSessionState();
     setCurrentUser(userData);
     setIsAuthenticated(true);
     localStorage.setItem('senyap_user', JSON.stringify(userData));
@@ -1351,6 +1363,12 @@ export default function SenyapWebApp() {
   const handleLogout = () => {
     setIsAuthenticated(false);
     localStorage.removeItem('senyap_user');
+    localStorage.removeItem('senyap_questionnaire_submission');
+    localStorage.removeItem('senyap_answers');
+    localStorage.removeItem('tepattes_completed_videos');
+    resetCleanSessionState();
+    const freshId = generateRandomUsername();
+    setRandomUsername(freshId);
     setLoginPassword('');
     setSignupPassword('');
     setSignupConfirmPassword('');
@@ -1600,6 +1618,7 @@ export default function SenyapWebApp() {
         },
         body: JSON.stringify({
           token: currentUser.token,
+          groupAllocation: currentUser.groupAllocation,
           message: textToSend,
           stream: true,
         }),
@@ -2152,7 +2171,7 @@ export default function SenyapWebApp() {
           <nav className="rail-nav-list" aria-label="Menu utama 6 tugas">
             <button
               type="button"
-              className={`rail-item-btn ${activeTab === 'KUESIONER' ? 'active' : ''}`}
+              className={`rail-item-btn tone-sky ${activeTab === 'KUESIONER' ? 'active' : ''}`}
               onClick={() => setActiveTab('KUESIONER')}
               aria-label="Kuesioner"
               aria-current={activeTab === 'KUESIONER' ? 'page' : undefined}
@@ -2167,7 +2186,7 @@ export default function SenyapWebApp() {
 
             <button
               type="button"
-              className={`rail-item-btn ${activeTab === 'CHECKIN' ? 'active' : ''}`}
+              className={`rail-item-btn tone-mint ${activeTab === 'CHECKIN' ? 'active' : ''}`}
               onClick={() => setActiveTab('CHECKIN')}
               aria-label="Check-In Adaptif"
               aria-current={activeTab === 'CHECKIN' ? 'page' : undefined}
@@ -2188,7 +2207,7 @@ export default function SenyapWebApp() {
 
             <button
               type="button"
-              className={`rail-item-btn ${activeTab === 'VIDEO' ? 'active' : ''}`}
+              className={`rail-item-btn tone-coral ${activeTab === 'VIDEO' ? 'active' : ''}`}
               onClick={() => setActiveTab('VIDEO')}
               aria-label="Video Edukasi"
               aria-current={activeTab === 'VIDEO' ? 'page' : undefined}
@@ -2209,7 +2228,7 @@ export default function SenyapWebApp() {
 
             <button
               type="button"
-              className={`rail-item-btn ${activeTab === 'MODUL' ? 'active' : ''}`}
+              className={`rail-item-btn tone-peach ${activeTab === 'MODUL' ? 'active' : ''}`}
               onClick={() => setActiveTab('MODUL')}
               aria-label="Materi Bacaan"
               aria-current={activeTab === 'MODUL' ? 'page' : undefined}
@@ -2220,7 +2239,7 @@ export default function SenyapWebApp() {
 
             <button
               type="button"
-              className={`rail-item-btn ${activeTab === 'KUIS' ? 'active' : ''}`}
+              className={`rail-item-btn tone-lilac ${activeTab === 'KUIS' ? 'active' : ''}`}
               onClick={() => setActiveTab('KUIS')}
               aria-label="Kuis Pemahaman"
               aria-current={activeTab === 'KUIS' ? 'page' : undefined}
@@ -2231,7 +2250,7 @@ export default function SenyapWebApp() {
 
             <button
               type="button"
-              className={`rail-item-btn ${activeTab === 'CHATBOT' ? 'active' : ''}`}
+              className={`rail-item-btn tone-lemon ${activeTab === 'CHATBOT' ? 'active' : ''}`}
               onClick={() => setActiveTab('CHATBOT')}
               aria-label="Konsultasi AI"
               aria-current={activeTab === 'CHATBOT' ? 'page' : undefined}
@@ -2414,31 +2433,6 @@ export default function SenyapWebApp() {
                   <span className="pill sky">
                     Terjawab: {questionnaireScores.answeredCount}/{questionnaireScores.totalQuestions}
                   </span>
-                  <button
-                    type="button"
-                    className="btn amber"
-                    onClick={() => {
-                      handleQuickFillAnswers();
-                      setDemographics((prev) => ({
-                        measurementPhase:
-                          prev.measurementPhase || 'Pretest (T0 - Pengukuran Awal)',
-                        age: prev.age || '16',
-                        gender: prev.gender || 'Perempuan',
-                        grade: prev.grade || 'Kelas XI',
-                        priorHivInfo:
-                          prev.priorHivInfo ||
-                          'Pernah mendapatkan penyuluhan/informasi resmi sebelumnya',
-                        sharedDevice:
-                          prev.sharedDevice ||
-                          'Perangkat milik pribadi sepenuhnya (tidak dipakai bersama)',
-                      }));
-                      setSurveyStep(31);
-                    }}
-                    style={{ height: 34, padding: '0 12px', fontSize: 12 }}
-                  >
-                    <IconSliders size={12} />
-                    <span>Isi Cepat Simulasi</span>
-                  </button>
                 </div>
               </div>
 
@@ -3889,7 +3883,21 @@ export default function SenyapWebApp() {
                             <button
                               type="button"
                               className="btn primary"
-                              onClick={() => setQuizCompleted(true)}
+                              onClick={() => {
+                                setQuizCompleted(true);
+                                void fetch('/api/state', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    action: 'SUBMIT_QUIZ',
+                                    token: currentUser.token,
+                                    groupAllocation: currentUser.groupAllocation,
+                                    scoreCount: quizScoreCount,
+                                    totalQuestions: formativeQuizQuestions.length,
+                                    selections: quizSelections,
+                                  }),
+                                }).catch(() => {});
+                              }}
                             >
                               <span>Lihat Hasil Kuis</span>
                               <ChevronRight size={15} />

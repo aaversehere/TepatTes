@@ -13,37 +13,47 @@ import {
   syncLinkageToSupabase,
   syncParticipantToSupabase,
   syncQuestionnaireToSupabase,
+  syncQuizSubmissionToSupabase,
 } from '@/lib/store';
 import { DecisionPointId } from '@/lib/jitai-engine';
 
 export async function GET(req: NextRequest) {
-  const token =
-    req.nextUrl.searchParams.get('token')?.trim().toUpperCase() ||
-    'ID-REMAJA-001';
+  const rawToken = req.nextUrl.searchParams.get('token')?.trim() || '';
   const state = loadStore();
 
-  const hydrated = await hydrateParticipantFromSupabase(state, token);
+  const hydrated = rawToken
+    ? await hydrateParticipantFromSupabase(state, rawToken)
+    : undefined;
   const participant =
     hydrated ||
-    state.participants.find((p) => p.token.toUpperCase() === token) ||
-    state.participants[0];
+    (rawToken
+      ? state.participants.find(
+          (p) =>
+            p.token.toLowerCase() === rawToken.toLowerCase() ||
+            p.username.toLowerCase() === rawToken.toLowerCase()
+        )
+      : state.participants[0]) ||
+    null;
 
-  const participantQuestionnaires = state.questionnaires.filter(
-    (q) => q.participantToken === participant.token
-  );
-  const participantCheckins = state.checkins.filter(
-    (c) => c.participantToken === participant.token
-  );
-  const participantChat = getDecryptedChatForParticipant(
-    state,
-    participant.token
-  );
-  const participantLinkage = state.linkageRequests.filter(
-    (l) => l.participantToken === participant.token
-  );
-  const participantKit = state.kitStatuses.find(
-    (k) => k.participantToken === participant.token
-  );
+  const participantQuestionnaires = participant
+    ? state.questionnaires.filter(
+        (q) => q.participantToken === participant.token
+      )
+    : [];
+  const participantCheckins = participant
+    ? state.checkins.filter((c) => c.participantToken === participant.token)
+    : [];
+  const participantChat = participant
+    ? getDecryptedChatForParticipant(state, participant.token)
+    : [];
+  const participantLinkage = participant
+    ? state.linkageRequests.filter(
+        (l) => l.participantToken === participant.token
+      )
+    : [];
+  const participantKit = participant
+    ? state.kitStatuses.find((k) => k.participantToken === participant.token)
+    : undefined;
 
   // Ringkasan metrik untuk Dasbor Admin Peneliti & Konselor
   const interventionCount = state.participants.filter(
@@ -102,7 +112,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const { action, token = 'ID-REMAJA-001' } = body;
-  const cleanToken = String(token).trim().toUpperCase();
+  const cleanToken = String(token).trim();
   const state = loadStore();
 
   // 0A. SIGN UP (Mendukung Username Acak Pilihan Pengguna maupun Auto-Token + Simpan ke Supabase)
@@ -299,6 +309,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (
+      body.groupAllocation === 'INTERVENTION' ||
+      body.groupAllocation === 'CONTROL'
+    ) {
+      const requestedGroup = body.groupAllocation as 'INTERVENTION' | 'CONTROL';
+      if (matchedParticipant.groupAllocation !== requestedGroup) {
+        matchedParticipant.groupAllocation = requestedGroup;
+        matchedParticipant.clusterCode =
+          requestedGroup === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01';
+        await syncParticipantToSupabase(matchedParticipant);
+      }
+    }
+
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
       actorId: matchedParticipant.token,
@@ -319,6 +342,19 @@ export async function POST(req: NextRequest) {
   }
 
   let participant = await hydrateParticipantFromSupabase(state, cleanToken);
+
+  if (
+    participant &&
+    (body.groupAllocation === 'INTERVENTION' ||
+      body.groupAllocation === 'CONTROL')
+  ) {
+    const requestedGroup = body.groupAllocation as 'INTERVENTION' | 'CONTROL';
+    if (participant.groupAllocation !== requestedGroup) {
+      participant.groupAllocation = requestedGroup;
+      participant.clusterCode =
+        requestedGroup === 'CONTROL' ? 'CLUSTER-CTL-01' : 'CLUSTER-INT-01';
+    }
+  }
 
   // Auto-provision jika peserta menggunakan username acak mandiri (misal Bintang-6789)
   if (
@@ -477,7 +513,11 @@ export async function POST(req: NextRequest) {
     }
 
     await syncParticipantToSupabase(participant);
-    await syncQuestionnaireToSupabase(submission, participant.covariates);
+    await syncQuestionnaireToSupabase(
+      submission,
+      participant.covariates,
+      participant.groupAllocation
+    );
 
     appendAuditLog(state, {
       actorRole: 'PARTICIPANT',
@@ -629,6 +669,39 @@ export async function POST(req: NextRequest) {
     });
     saveStore(state);
     return NextResponse.json({ ok: true, participant });
+  }
+
+  // 7C. Simpan Hasil Kuis Pemahaman Formatif (Tersimpan Terpisah Sesuai Grup di Supabase)
+  if (action === 'SUBMIT_QUIZ' && participant) {
+    const scoreCount = Math.max(0, Math.min(5, Number(body.scoreCount ?? 0)));
+    const totalQuestions = Number(body.totalQuestions ?? 5);
+    const selections: Record<string, string> = body.selections || {};
+    const nowIso = new Date().toISOString();
+
+    await syncParticipantToSupabase(participant);
+    await syncQuizSubmissionToSupabase({
+      id: `quiz-${participant.token.toLowerCase()}-${Date.now()}`,
+      participantToken: participant.token,
+      groupAllocation: participant.groupAllocation,
+      scoreCount,
+      totalQuestions,
+      selections,
+      submittedAt: nowIso,
+    });
+
+    appendAuditLog(state, {
+      actorRole: 'PARTICIPANT',
+      actorId: participant.token,
+      actionType: 'FORMATIVE_QUIZ_SUBMITTED',
+      targetEntity: 'quiz_submissions',
+      metadata: {
+        groupAllocation: participant.groupAllocation,
+        scoreCount,
+        totalQuestions,
+      },
+    });
+    saveStore(state);
+    return NextResponse.json({ ok: true, scoreCount, participant });
   }
 
   // 8. Permintaan Active Linkage (Reaktif / Nonreaktif / Invalid)

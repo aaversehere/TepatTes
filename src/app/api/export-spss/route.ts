@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import {
   appendAuditLog,
   getSupabaseClient,
@@ -6,7 +6,18 @@ import {
   saveStore,
 } from '@/lib/store';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const groupParam = req.nextUrl.searchParams
+    .get('group')
+    ?.trim()
+    .toUpperCase();
+  const filterGroup =
+    groupParam === 'INTERVENTION'
+      ? 'INTERVENTION'
+      : groupParam === 'CONTROL'
+      ? 'CONTROL'
+      : 'ALL';
+
   const state = loadStore();
   const supabase = getSupabaseClient();
 
@@ -16,6 +27,7 @@ export async function GET() {
     actionType: 'EXPORT_ANONYMIZED_SPSS_CSV',
     targetEntity: 'questionnaire_responses',
     metadata: {
+      filterGroup,
       exportedCohortSize: state.participants.length,
       supabaseSource: Boolean(supabase),
     },
@@ -52,11 +64,25 @@ export async function GET() {
     'Active_Linkage_Requested',
   ];
 
-  // Jika Supabase aktif & berisi data, ambil langsung dari View v_spss_research_dataset
+  const exportFilename =
+    filterGroup === 'INTERVENTION'
+      ? 'TEPATTES_SPSS_INTERVENTION_GROUP_X1.csv'
+      : filterGroup === 'CONTROL'
+      ? 'TEPATTES_SPSS_CONTROL_GROUP_X0.csv'
+      : 'TEPATTES_SPSS_ALL_GROUPS.csv';
+
+  // Ambil langsung dari View terpisah di Supabase (v_spss_intervention_group / v_spss_control_group)
   if (supabase) {
     try {
+      const targetView =
+        filterGroup === 'INTERVENTION'
+          ? 'v_spss_intervention_group'
+          : filterGroup === 'CONTROL'
+          ? 'v_spss_control_group'
+          : 'v_spss_research_dataset';
+
       const { data: sbRows, error } = await supabase
-        .from('v_spss_research_dataset')
+        .from(targetView)
         .select('*')
         .order('created_at', { ascending: true });
 
@@ -110,8 +136,7 @@ export async function GET() {
           status: 200,
           headers: {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition':
-              'attachment; filename="TEPATTES_Supabase_SPSS_Export.csv"',
+            'Content-Disposition': `attachment; filename="${exportFilename}"`,
           },
         });
       }
@@ -120,7 +145,12 @@ export async function GET() {
     }
   }
 
-  const rows = state.participants.map((p) => {
+  const filteredParticipants =
+    filterGroup === 'ALL'
+      ? state.participants
+      : state.participants.filter((p) => p.groupAllocation === filterGroup);
+
+  const rows = filteredParticipants.map((p) => {
     const pre = state.questionnaires.find(
       (q) =>
         q.participantToken === p.token && q.phase === 'PRETEST' && !q.isDraft
@@ -180,8 +210,7 @@ export async function GET() {
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition':
-        'attachment; filename="SENYAP_Anonymized_SPSS_Export_N130.csv"',
+      'Content-Disposition': `attachment; filename="${exportFilename}"`,
     },
   });
 }

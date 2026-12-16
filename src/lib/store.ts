@@ -172,6 +172,7 @@ export function getSupabaseClient() {
 export async function syncParticipantToSupabase(participant: ParticipantRecord): Promise<void> {
   const supabase = getSupabaseClient();
   if (!supabase) return;
+  const nowIso = new Date().toISOString();
   try {
     await supabase.from('participants').upsert(
       {
@@ -194,10 +195,48 @@ export async function syncParticipantToSupabase(participant: ParticipantRecord):
         active_category: participant.activeCategory,
         completed_videos: participant.completedVideos || [],
         completed_modules: participant.completedModules || [],
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       },
       { onConflict: 'token' }
     );
+
+    if (participant.groupAllocation === 'INTERVENTION') {
+      await supabase.from('control_group_participants').delete().eq('token', participant.token);
+      await supabase.from('intervention_group_participants').upsert(
+        {
+          token: participant.token,
+          username: participant.username.toLowerCase(),
+          cluster_code: participant.clusterCode || 'CLUSTER-INT-01',
+          age: participant.covariates?.age || '',
+          gender: participant.covariates?.gender || '',
+          grade: participant.covariates?.grade || '',
+          prior_hiv_info: participant.covariates?.priorHivInfo || '',
+          shared_device: participant.covariates?.sharedDevice || '',
+          active_category: participant.activeCategory || '1A',
+          completed_videos: participant.completedVideos || [],
+          completed_modules: participant.completedModules || [],
+          updated_at: nowIso,
+        },
+        { onConflict: 'token' }
+      );
+    } else {
+      await supabase.from('intervention_group_participants').delete().eq('token', participant.token);
+      await supabase.from('control_group_participants').upsert(
+        {
+          token: participant.token,
+          username: participant.username.toLowerCase(),
+          cluster_code: participant.clusterCode || 'CLUSTER-CTL-01',
+          age: participant.covariates?.age || '',
+          gender: participant.covariates?.gender || '',
+          grade: participant.covariates?.grade || '',
+          prior_hiv_info: participant.covariates?.priorHivInfo || '',
+          shared_device: participant.covariates?.sharedDevice || '',
+          completed_modules: participant.completedModules || [],
+          updated_at: nowIso,
+        },
+        { onConflict: 'token' }
+      );
+    }
   } catch {
     // Fallback silent jika jaringan terputus sementara
   }
@@ -375,7 +414,8 @@ export async function hydrateParticipantFromSupabase(
 
 export async function syncQuestionnaireToSupabase(
   submission: QuestionnaireSubmission,
-  covariates?: ParticipantRecord['covariates']
+  covariates?: ParticipantRecord['covariates'],
+  groupAllocation: GroupAllocation = 'INTERVENTION'
 ): Promise<void> {
   const supabase = getSupabaseClient();
   if (!supabase) return;
@@ -397,6 +437,68 @@ export async function syncQuestionnaireToSupabase(
       },
       { onConflict: 'participant_token,phase' }
     );
+
+    const groupTable =
+      groupAllocation === 'CONTROL'
+        ? 'control_group_questionnaires'
+        : 'intervention_group_questionnaires';
+    await supabase.from(groupTable).upsert(
+      {
+        id: submission.id,
+        participant_token: submission.participantToken,
+        phase: submission.phase,
+        is_draft: submission.isDraft,
+        pt_total: submission.ptTotal,
+        se_total: submission.seTotal,
+        int_total: submission.intTotal,
+        hs_total: submission.hsTotal,
+        item_answers: submission.itemAnswers,
+        covariates: covariates || {},
+        submitted_at: submission.submittedAt,
+      },
+      { onConflict: 'participant_token,phase' }
+    );
+  } catch {
+    // Fallback silent
+  }
+}
+
+export async function syncQuizSubmissionToSupabase(params: {
+  id: string;
+  participantToken: string;
+  groupAllocation: GroupAllocation;
+  scoreCount: number;
+  totalQuestions: number;
+  selections: Record<string, string>;
+  submittedAt: string;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  try {
+    await supabase.from('quiz_submissions').upsert(
+      {
+        id: params.id,
+        participant_token: params.participantToken,
+        group_allocation: params.groupAllocation,
+        score_count: params.scoreCount,
+        total_questions: params.totalQuestions,
+        selections: params.selections,
+        submitted_at: params.submittedAt,
+      },
+      { onConflict: 'id' }
+    );
+
+    const participantTable =
+      params.groupAllocation === 'CONTROL'
+        ? 'control_group_participants'
+        : 'intervention_group_participants';
+    await supabase
+      .from(participantTable)
+      .update({
+        quiz_score: params.scoreCount,
+        updated_at: params.submittedAt,
+      })
+      .eq('token', params.participantToken);
   } catch {
     // Fallback silent
   }
@@ -425,6 +527,24 @@ export async function syncCheckinToSupabase(checkin: CheckinSubmission): Promise
         rule_matched: checkin.ruleMatched,
         intervention_category: checkin.interventionCategory,
         llm_bypassed: checkin.llmBypassed,
+        created_at: checkin.createdAt,
+      },
+      { onConflict: 'participant_token,decision_point' }
+    );
+
+    await supabase.from('intervention_group_checkins').upsert(
+      {
+        id: checkin.id,
+        participant_token: checkin.participantToken,
+        decision_point: checkin.decisionPoint,
+        day_index: checkin.dayIndex,
+        pr_score: checkin.prScore,
+        pc_score: checkin.pcScore,
+        st_score: checkin.stScore,
+        se_score: checkin.seScore,
+        delta_se: checkin.deltaSe,
+        rule_matched: checkin.ruleMatched,
+        intervention_category: checkin.interventionCategory,
         created_at: checkin.createdAt,
       },
       { onConflict: 'participant_token,decision_point' }
