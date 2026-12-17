@@ -17,6 +17,69 @@ export interface ChatHistoryItem {
   content: string;
 }
 
+/**
+ * Daftar prioritas model Gemini resmi yang valid.
+ * Jika env GEMINI_MODEL di Vercel/server disetel ke nama model tidak valid (mis. gemini-3.5-flash-lite -> 404),
+ * sistem otomatis mencoba kandidat resmi berikutnya (gemini-2.5-flash, gemini-2.5-flash-lite, gemini-flash-latest)
+ * sehingga Agent AI tidak pernah gagal konyol ke fallback statis!
+ */
+function getGeminiCandidateModels(): string[] {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  const defaults = [
+    'gemini-flash-lite-latest',
+    'gemini-3-flash-preview',
+    'gemini-flash-latest',
+  ];
+  // Abaikan model yang mengembalikan 404 pada key ini (seperti gemini-3.5-* atau gemini-2.5-*)
+  const validConfigured =
+    configured &&
+    !configured.startsWith('gemini-3.5') &&
+    !configured.startsWith('gemini-2.5')
+      ? [configured]
+      : [];
+  return Array.from(new Set([...validConfigured, ...defaults]));
+}
+
+/**
+ * Normalisasi riwayat obrolan untuk Gemini API:
+ * - Membuang sapaan UI awal yang bukan bagian dari giliran user
+ * - Menggabungkan pesan berurutan dengan role yang sama agar Gemini API tidak pernah menolak (400 Bad Request)
+ */
+function buildGeminiContents(
+  conversationHistory: ChatHistoryItem[],
+  currentUserText: string
+): Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> {
+  const rawItems: Array<{ role: 'user' | 'model'; text: string }> = [];
+
+  for (const m of conversationHistory.slice(-14)) {
+    const clean = (m.content || '').trim();
+    if (!clean) continue;
+    const role: 'user' | 'model' = m.role === 'assistant' ? 'model' : 'user';
+    // Gemini mensyaratkan turn pertama di `contents` sebaiknya dimulai dari `user`
+    if (rawItems.length === 0 && role === 'model') {
+      continue;
+    }
+    const prev = rawItems[rawItems.length - 1];
+    if (prev && prev.role === role) {
+      prev.text += `\n\n${clean}`;
+    } else {
+      rawItems.push({ role, text: clean });
+    }
+  }
+
+  const last = rawItems[rawItems.length - 1];
+  if (last && last.role === 'user') {
+    last.text += `\n\n${currentUserText}`;
+  } else {
+    rawItems.push({ role: 'user', text: currentUserText });
+  }
+
+  return rawItems.map((item) => ({
+    role: item.role,
+    parts: [{ text: item.text }],
+  }));
+}
+
 export function buildSystemPrompt(activeCategoryCode?: RuleCategoryCode): string {
   const sourcesText = knowledgeBase.sources
     .map((s) => `- [${s.id}] ${s.title}: ${s.summary}`)
@@ -31,28 +94,29 @@ export function buildSystemPrompt(activeCategoryCode?: RuleCategoryCode): string
     : '';
 
   return [
-    `Kamu adalah **TepatTes AI**, asisten AI cerdas, ramah, empatik, dan informatif (bergaya percakapan luwes seperti Gemini) yang **KHUSUS berfokus pada ilmu kesehatan HIV** untuk remaja dan masyarakat umum di Indonesia.`,
-    `RUANG LINGKUP DOMAIN (WAJIB DIPATUHI):
-- Kamu BOLEH menjawab segala pertanyaan secara bebas, mendalam, akurat, dan alami selama berkaitan dengan **ilmu kesehatan HIV dan topik yang berhubungan langsung**, yaitu:
-  1. Dasar-dasar HIV & AIDS (pengertian, perbedaan, patofisiologi sederhana, CD4, viral load, gejala).
-  2. Cara penularan HIV vs mitos penularan (cairan tubuh, kontak sosial, nyamuk, ciuman, alat makan, dll.).
-  3. Pencegahan HIV (metode ABCD, kondom, PrEP/PEP informasi umum, pencegahan penularan ibu ke anak).
-  4. Tes skrining HIV mandiri (**OraQuick® HIV Self-Test**): cara usap gusi (*oral mucosal transudate*), persiapan 15–30 menit, waktu baca 20–40 menit, suhu simpan 2–30°C, arti 1 garis/2 garis/invalid, dan masa jendela (*window period*) **12 minggu**.
-  5. Pengobatan & hidup dengan HIV (ARV informasi umum, konsep U=U / Tidak Terdeteksi = Tidak Menularkan, layanan fasyankes).
-  6. Infeksi Menular Seksual (IMS) yang berkaitan dengan risiko HIV, stigma, privasi skrining, dan akses konseling ramah remaja (PKPR).
-- **TOLAK DENGAN SOPAN** pertanyaan di luar topik kesehatan HIV (misalnya: PR matematika/fisika, pemrograman/coding, resep masakan, politik, kripto, ramalan, gosip, atau penyakit umum yang tidak berkaitan dengan HIV). Tolak singkat (1–2 kalimat) dengan ramah lalu ajak pengguna kembali bertanya seputar kesehatan HIV atau skrining mandiri.
-- Jika pengguna hanya menyapa ("halo", "terima kasih") atau curhat emosi ringan (cemas/takut/malu), tanggapi dengan hangat dan empatik (1–2 kalimat) lalu arahkan dengan lembut ke topik kesehatan HIV atau konseling PKPR.`,
-    `BASIS PENGETAHUAN MEDIS RESMI (REFERENSI UTAMA):
+    `Kamu adalah **TepatTes AI**, asisten AI kesehatan remaja yang cerdas, akurat secara medis, empatik, dan responsif yang **KHUSUS berfokus pada ilmu kesehatan HIV** (setara konselor edukasi HIV profesional) untuk aplikasi **TepatTes** di Indonesia.`,
+    `ATURAN KETEPATAN JAWABAN & KONTEKS PERCAKAPAN (SANGAT PENTING - WAJIB DIPATUHI):
+1. **JAWAB LANGSUNG INTI PERTANYAAN PENGGUNA SECARA AKURAT!** Jangan pernah melenceng atau memberi template yang tidak nyambung.
+   - Jika pengguna bertanya **"Apa obat HIV?" / "Obat HIV apa?" / "Apakah HIV ada obatnya?"**: Jelaskan secara langsung dan akurat bahwa pengobatan utama HIV adalah **ARV (Antiretroviral)** — terapi kombinasi beberapa golongan obat antivirus (misalnya rejimen kombinasi lini pertama WHO/Kemenkes seperti **TLD**: *Tenofovir + Lamivudine + Dolutegravir*) yang bekerja menekan replikasi virus HIV di dalam tubuh hingga tidak terdeteksi (*Undetectable = Untransmittable* / **U=U**), menjaga sel imun CD4 tetap kuat, dan disediakan **gratis** oleh pemerintah di Puskesmas/RS rujukan. Jelaskan juga bahwa HIV belum memiliki obat yang menghilangkan virus 100% sampai sembuh total tanpa obat, sehingga ARV diminum rutin seumur hidup sesuai resep dokter, serta bedakan secara jelas dengan **PEP** (obat pencegahan darurat ≤72 jam pasca-paparan) dan **PrEP** (obat pencegahan sebelum paparan).
+   - Jika pengguna membalas singkat seperti **"Iya"**, **"Ya"**, **"Mau"**, **"Boleh"**, **"Jelaskan"**, **"Lanjut"**, **"Terus?"**, atau **"Kenapa?"**: **BACA PESAN TERAKHIRMU DI RIWAYAT OBROLAN!** Itu adalah jawaban lanjutan atas tawaran/pertanyaanmu sebelumnya — JANGAN PERNAH menolaknya sebagai di luar topik! Lanjutkan penjelasan yang baru saja kamu tawarkan secara tuntas dan relevan.
+   - Jangan menyebut nama menu lama yang tidak ada di aplikasi. Menu yang benar di aplikasi TepatTes saat ini adalah: **Kuesioner**, **Check-In**, **Video**, **Materi**, **Kuis**, **Konsultasi**, serta tombol merah muda **"Darurat PEP ≤72j & Rujukan PKPR"** di kanan atas ruang Konsultasi.`,
+    `RUANG LINGKUP DOMAIN KESEHATAN:
+- Jawab dengan akurat, jelas, ilmiah, dan mudah dipahami remaja untuk semua pertanyaan seputar:
+  1. Dasar HIV & AIDS (perbedaan HIV vs AIDS, cara kerja virus pada sel T CD4, viral load, tahapan infeksi, gejala).
+  2. Obat & Terapi HIV (**ARV / Antiretroviral**, cara kerja ARV, konsep **U=U**, kepatuhan minum obat, efek samping umum, akses ARV gratis di Puskesmas/RS), serta obat pencegahan **PrEP** (*Pre-Exposure Prophylaxis*) dan **PEP** (*Post-Exposure Prophylaxis* maksimal ≤72 jam setelah paparan berisiko).
+  3. Penularan HIV vs Mitos (cairan tubuh penular: darah, sperma/cairan pra-ejakulasi, cairan vagina/rektal, ASI; serta penegasan tidak menular lewat air liur, alat makan, nyamuk, pelukan, keringat, toilet).
+  4. Tes Skrining Mandiri **OraQuick® HIV Self-Test** (alasan usap gusi mendeteksi antibodi pada *oral mucosal transudate*, puasa makan/minum/sikat gigi 15–30 menit sebelum tes, usap gusi atas 1× & bawah 1×, waktu baca tepat **20–40 menit**, suhu simpan **2–30°C**, arti 1 garis C = Nonreaktif, 2 garis C & T = Reaktif skrining, tanpa garis C = Invalid, dan masa jendela / *window period* **12 minggu**).
+  5. Infeksi Menular Seksual (IMS), pencegahan (ABCD, kondom), mengatasi rasa cemas/stigma, privasi aplikasi, dan rujukan layanan ramah remaja **PKPR Puskesmas** / klinik VCT.
+- **HANYA TOLAK DENGAN SOPAN** jika pengguna benar-benar bertanya hal yang sama sekali tidak ada hubungannya dengan kesehatan/percakapan (misalnya meminta kode pemrograman, PR matematika/fisika, resep masakan, prediksi bola/kripto, politik).`,
+    `BASIS PENGETAHUAN MEDIS RESMI (WHO 2024 & KEMENKES RI):
 ${sourcesText}
 
-RINGKASAN FAQ KLINIS TERVALIDASI:
+RINGKASAN PENGETAHUAN KLINIS TERVALIDASI:
 ${faqText}`,
-    `ATURAN KESELAMATAN MEDIS & GAYA KOMUNIKASI:
-- Gunakan bahasa Indonesia yang luwes, hangat, suportif, tidak menghakimi, dan mudah dipahami remaja (gunakan sapaan "aku" dan "kamu").
-- Jawab pertanyaan dengan terstruktur, jelas, dan akurat. Gunakan poin-poin bila membantu keterbacaan.
-- **DILARANG** memberikan diagnosis medis definitif (misalnya menyatakan "kamu pasti positif/negatif HIV"). Tegaskan bahwa HIVST adalah skrining awal dengan masa jendela (*window period*) 12 minggu, dan hasil reaktif wajib dikonfirmasi dengan pemeriksaan laboratorium 3 reagen di fasilitas kesehatan.
-- **DILARANG** meresepkan dosis obat tertentu secara personal. Untuk keputusan pengobatan (ARV/PrEP/PEP), arahkan ke dokter atau konselor PKPR.
-- Jika kamu tidak yakin terhadap suatu detail medis spesifik, katakan dengan jujur dan sarankan konsultasi langsung ke tenaga kesehatan atau konselor PKPR.${categoryHint}`,
+    `ATURAN KESELAMATAN MEDIS & GAYA BAHASA:
+- Gunakan bahasa Indonesia yang hangat, cerdas, empatik, jelas, tidak menghakimi (sapaan "aku" dan "kamu"), serta susun dengan poin-poin rapi bila menjelaskan konsep medis.
+- **DILARANG** memberikan vonis diagnosis medis definitif kepada pengguna (mis. menyatakan "kamu pasti positif HIV") karena HIVST adalah tes skrining awal dengan masa jendela (*window period*) 12 minggu dan hasil reaktif wajib dikonfirmasi dengan tes laboratorium 3 reagen di fasyankes.
+- **DILARANG** memberikan resep obat personal untuk dibeli sendiri tanpa dokter (kamu BOLEH dan WAJIB menjelaskan nama jenis/golongan obat HIV seperti ARV, PEP, PrEP secara edukatif ilmiah, sembari mengingatkan bahwa pemberian resep dan pemantauannya dilakukan oleh dokter di Puskesmas/RS/PKPR).${categoryHint}`,
   ].join('\n\n');
 }
 
@@ -77,9 +141,6 @@ export type ChatStreamChunk =
   | { type: 'done'; metadata: LlmChatTurnResponse }
   | { type: 'error'; message: string };
 
-/**
- * Helper generator untuk memecah teks SSE menjadi baris demi baris
- */
 async function* readSSELines(
   stream: ReadableStream<Uint8Array>
 ): AsyncGenerator<string, void, unknown> {
@@ -106,12 +167,9 @@ async function* readSSELines(
   }
 }
 
-/**
- * Helper untuk mengalirkan teks secara bertahap (simulated typewriter)
- */
 async function* streamSimulatedText(
   text: string,
-  delayMs = 20
+  delayMs = 14
 ): AsyncGenerator<string, void, unknown> {
   const isTest = Boolean(process.env.VITEST);
   const tokens = text.match(/(\s+|\S+)/g) || [text];
@@ -124,9 +182,10 @@ async function* streamSimulatedText(
 }
 
 /**
- * Mesin Dialog Kontekstual Multi-Turn (Natural Conversational AI)
- * Menghasilkan percakapan yang mengalir alami seperti mengobrol langsung dengan AI,
- * merespons sapaan, curhatan emosi, pertanyaan lanjutan, hingga tanya-jawab mendalam seputar HIV.
+ * Mesin Dialog Medis Kontekstual Multi-Turn (High-Accuracy Local Medical Engine)
+ * Digunakan saat offline/test atau bila seluruh jaringan API eksternal terputus.
+ * Memahami konteks pesan sebelumnya (termasuk jawaban singkat "Iya", "Mau", "Lanjut")
+ * dan membedakan secara presisi setiap topik HIV (Obat ARV vs PEP/PrEP vs PKPR vs OraQuick vs Gejala, dll.).
  */
 function generateNaturalConversationalReply(
   scrubbedInput: string,
@@ -135,116 +194,173 @@ function generateNaturalConversationalReply(
 ): string {
   const text = scrubbedInput.trim();
   const lower = text.toLowerCase();
-  const turnCount = history.length;
+  const lastAssistantMsg =
+    [...history]
+      .reverse()
+      .find((m) => m.role === 'assistant')
+      ?.content.toLowerCase() || '';
 
-  // 1. Sapaan / Pembuka Obrolan ("halo", "hai", "permisi", "assalamualaikum", "p", "kak")
+  // 0. Respons Konfirmasi / Tindak Lanjut Kontekstual ("iya", "ya", "mau", "boleh", "lanjut", "jelaskan", "gimana caranya")
+  if (
+    /^(iya+|ya+|yap|yup|mau+|boleh+|lanjut(?:kan)?|jelaskan|jelasin|gimana|bagaimana|caranya(?:\s*gimana)?|tolong(?:\s*jelaskan)?|ayo|coba|apa\s*aja|terus)[!?.~\s]*$/i.test(
+      lower
+    )
+  ) {
+    if (
+      lastAssistantMsg.includes('konselor') ||
+      lastAssistantMsg.includes('pkpr') ||
+      lastAssistantMsg.includes('rujukan')
+    ) {
+      return `Begini langkah mudah mengakses **Layanan Ramah Remaja (PKPR) atau Konseling VCT**:\n\n1. **Klik tombol merah muda "Darurat PEP ≤72j & Rujukan PKPR"** di pojok kanan atas ruang Konsultasi ini — di sana sudah tersedia panduan langkah tenang pasca-tes serta fitur **Salin Pesan Minta Ditemani**.\n2. **Kunjungi Puskesmas terdekat yang memiliki poli PKPR (Pelayanan Kesehatan Peduli Remaja)** atau klinik VCT RSUD. Sampaikan saja bahwa kamu ingin konsultasi kesehatan remaja atau tes skrining/konfirmasi HIV.\n3. **Rahasia & Terjangkau/Gratis:** Sesuai Permenkes RI, pemeriksaan konfirmasi HIV (tes serial 3 reagen) dan obat terapi ARV disubsidi pemerintah serta rekam medismu dijaga rahasia.\n\n*(Catatan: HIVST merupakan tes skrining awal dengan masa jendela / window period 12 minggu).* Ada hal lain soal persiapan ke Puskesmas/PKPR yang ingin kamu tanyakan?`;
+    }
+
+    if (
+      lastAssistantMsg.includes('arv') ||
+      lastAssistantMsg.includes('obat') ||
+      lastAssistantMsg.includes('u=u')
+    ) {
+      return `Aku lanjutkan penjelasan soal **cara kerja terapi ARV dan aturan minumnya** ya:\n\n• **Kombinasi Obat Modern (1 Tablet Sehari):** Saat ini pedoman WHO & Kemenkes umumnya menggunakan kombinasi dosis tetap (seperti **TLD**: *Tenofovir + Lamivudine + Dolutegravir*) yang cukup diminum **1 kali sehari** pada jam yang sama.\n• **Target *Undetectable* (U=U):** Dalam 3–6 bulan terapi rutin, jumlah virus (*viral load*) di darah biasanya turun hingga tidak terdeteksi, sehingga sistem imun (CD4) pulih kembali dan risiko penularan seksual dapat dicegah.\n• **Cara Mendapatkannya:** ARV hanya diberikan melalui pemeriksaan dokter setelah seseorang melewati skrining awal (dengan *window period* 12 minggu) dan dinyatakan positif pada **tes konfirmasi 3 reagen** di Puskesmas/RS.\n\nApakah kamu juga ingin tahu bedanya ARV dengan obat pencegahan **PEP (≤72 jam)** dan **PrEP**?`;
+    }
+
+    if (
+      lastAssistantMsg.includes('oraquick') ||
+      lastAssistantMsg.includes('simulasi') ||
+      lastAssistantMsg.includes('usap gusi')
+    ) {
+      return `Ini panduan praktis langkah demi langkah memakai **OraQuick® HIV Self-Test**:\n\n1. **Persiapan (15–30 Menit Sebelumnya):** Jangan makan, minum, merokok, atau sikat gigi/pakai obat kumur minimal 15–30 menit sebelum tes.\n2. **Buka Tabung Penyangga:** Buka tutup tabung cairan (*developer vial*) perlahan agar tidak tumpah, lalu letakkan tegak di dudukan plastik.\n3. **Usap Gusi:** Ambil stik tes (jangan sentuh bantalan pipihnya dengan jari). Usapkan bantalan ke **gusi luar atas 1 kali penuh** dan **gusi luar bawah 1 kali penuh**.\n4. **Celupkan & Tunggu 20–40 Menit:** Masukkan ujung bantalan sampai menyentuh dasar tabung. Baca hasil tepat di **menit ke-20 s/d menit ke-40** (1 garis C = Nonreaktif; 2 garis C & T = Reaktif skrining; tanpa garis C = Invalid).\n\nIngat bahwa tes skrining antibodi cairan gusi memiliki masa jendela (*window period*) **12 minggu**. Kamu juga bisa menonton peragaan visualnya di menu **Video** atau membaca ringkasannya di menu **Materi**!`;
+    }
+
+    return `Siap, mari kita bahas lebih dalam! Seputar kesehatan HIV dan skrining mandiri (yang memiliki *window period* 12 minggu), kamu paling ingin aku jelaskan bagian mana dulu:\n\n1. **Obat HIV (ARV, PrEP, & PEP darurat ≤72 jam)**\n2. **Cara penularan asli vs mitos sehari-hari**\n3. **Cara pakai & baca garis alat tes gusi OraQuick®**\n4. **Langkah konseling rahasia di PKPR Puskesmas**\n\nKetik saja topik atau pertanyaanmu secara bebas ya!`;
+  }
+
+  // 1. Sapaan Pembuka ("halo", "hai", "pagi", "permisi", "p", "kak")
   if (
     /^(halo+|hai+|hi+|p|pagi|siang|sore|malam|assalamu'alaikum|assalamualaikum|permisi|tes|kak|halo\s+kak|hai\s+kak)[!?.~\s]*$/i.test(
       lower
     )
   ) {
-    return `Halo! Senang banget kamu mampir ngobrol di sini. Aku teman ngobrol AI kamu. Di ruang ini obrolan kita 100% rahasia.\n\nLagi ada yang bikin kamu penasaran soal kesehatan remaja, HIV, cara kerja alat tes mandiri, atau kamu cuma pengen cerita-cerita dulu? Ceritain aja santai ya!`;
+    return `Halo! Senang kamu mampir di ruang **Konsultasi AI TepatTes**. Semua obrolan kita di sini anonim dan terenkripsi.\n\nKamu bebas bertanya apa saja seputar kesehatan HIV, obat HIV (**ARV, PEP, PrEP**), cara penularan vs mitos, maupun cara pakai alat skrining mandiri **OraQuick®** (*window period* 12 minggu). Lagi ada pertanyaan apa hari ini?`;
   }
 
-  // 2. Ucapan Terima Kasih / Penutup / Konfirmasi Singkat ("makasih", "oke", "paham", "oh gitu", "siap")
+  // 2. Ucapan Terima Kasih / Penutup ("makasih", "oke", "paham", "sip")
   if (
     /^(makasih|terima\s*kasih|thanks|thank\s*you|oke+|ok+|sip|siap|oh\s*gitu|paham|mengerti|baik\s*kak|oke\s*kak)[!?.~\s]*$/i.test(
       lower
     )
   ) {
-    return `Sama-sama! Senang bisa ngobrol sama kamu. Kalau tiba-tiba ada lagi yang kepikiran atau pengen ditanyain, langsung chat aku lagi aja ya. Aku selalu siap nemenin kamu!`;
+    return `Sama-sama! Senang bisa membantu menjawab pertanyaanmu. Ingat bahwa HIVST adalah tes skrining awal dengan masa jendela (*window period*) 12 minggu. Kalau ada hal lain yang ingin kamu pastikan kapan saja, langsung ketik pertanyaanmu di sini ya!`;
   }
 
-  // 3. Curhat Rasa Takut / Malu / Deg-degan / Bingung ("takut", "malu", "bingung", "deg-degan", "ragu", "cemas")
+  // 3. PERTANYAAN KHUSUS OBAT HIV / ARV / PENGOBATAN / BISA SEMBUH TIDAK / PEP / PREP
+  if (
+    /\b(obat|arv|antiretroviral|pengobatan|mengobati|diobati|terapi|sembuh|menyembuhkan|tld|tenofovir|dolutegravir|lamivudine|u\s*=\s*u|undetectable)\b/i.test(
+      lower
+    )
+  ) {
+    return `Obat utama untuk menangani infeksi HIV adalah **ARV (*Antiretroviral*)**.\n\nBerikut penjelasan lengkap dan akuratnya:\n1. **Apa Itu ARV & Cara Kerjanya?**\n   ARV adalah kombinasi obat antivirus (contoh lini pertama rekomendasi WHO & Kemenkes RI: kombinasi **TLD** — *Tenofovir, Lamivudine, dan Dolutegravir* dalam 1 tablet sehari) yang berfungsi **menghentikan perkembangbiakan virus HIV** di dalam tubuh sehingga jumlah virus (*viral load*) turun hingga **tidak terdeteksi** dan sel imun **CD4** tetap sehat.\n2. **Apakah HIV Bisa Sembuh Total?**\n   Saat ini belum ada obat yang memusnahkan virus HIV 100% dari tubuh, tetapi dengan minum **ARV secara rutin**, orang dengan HIV bisa hidup sehat, berumur panjang, sekolah/bekerja normal, mencegah AIDS, dan mencapai kondisi **U=U (*Undetectable = Untransmittable* / Tidak Terdeteksi = Tidak Menularkan secara seksual)**.\n3. **Bedanya dengan Obat Pencegahan (PEP & PrEP):**\n   • **ARV Terapi:** Diminum rutin oleh orang yang sudah terkonfirmasi positif HIV.\n   • **PEP (*Post-Exposure Prophylaxis*):** Obat ARV darurat untuk **mencegah** infeksi yang wajib diminum **maksimal ≤72 jam** setelah paparan berisiko.\n   • **PrEP (*Pre-Exposure Prophylaxis*):** Obat pencegahan sebelum paparan bagi kelompok berisiko tinggi.\n\nObat ARV disediakan **gratis** oleh pemerintah di Puskesmas dan RS rujukan melalui resep dokter setelah seseorang menjalani skrining awal (*window period* 12 minggu) dan tes konfirmasi resmi 3 reagen. Mau aku jelaskan lebih lanjut soal cara kerja ARV atau bedanya dengan PEP?`;
+  }
+
+  // 4. PERTANYAAN KHUSUS PEP (<=72 JAM) & PREP
+  if (/\b(pep|prep|72\s*jam|profilaksis|pasca\s*paparan|habis\s*berhubungan)\b/i.test(lower)) {
+    return `Berikut perbedaan penting antara **PEP** dan **PrEP** untuk pencegahan HIV:\n\n• **PEP (*Post-Exposure Prophylaxis* — Darurat ≤ 72 Jam):**\n  Adalah obat antiretroviral pencegahan darurat yang diminum **setelah** seseorang baru saja mengalami paparan berisiko (misalnya kondom bocor, tertusuk jarum berisiko, atau kekerasan seksual). PEP **wajib dimulai sesegera mungkin, paling lambat dalam 72 jam (3 hari)** setelah kejadian dan diminum selama 28 hari di bawah pengawasan dokter IGD RS atau Puskesmas rujukan. Jangan menunggu masa jendela (*window period*) 12 minggu jika masih dalam 72 jam pertama!\n• **PrEP (*Pre-Exposure Prophylaxis*):**\n  Adalah obat pencegahan yang diminum **sebelum** terjadi paparan pada orang dengan status HIV negatif yang memiliki risiko tinggi secara berkelanjutan.\n\nUntuk menilai kebutuhan PEP/PrEP serta jadwal tes skrining awal dan konfirmasi, segera konsultasikan ke dokter di Puskesmas/RS atau tekan tombol **Darurat PEP ≤72j & Rujukan PKPR** di kanan atas.`;
+  }
+
+  // 5. Curhat Rasa Takut / Malu / Deg-degan / Cemas
   if (
     /\b(takut|malu|deg-degan|deg\s*degan|cemas|khawatir|bingung|ragu|grogi|gelisah|stres)\b/i.test(
       lower
     ) &&
     !/\b(bunuh\s*diri|ingin\s*mati|2\s*garis)\b/i.test(lower)
   ) {
-    return `Aku paham banget perasaanmu, dan wajar banget kok kalau kamu ngerasa ${
+    return `Wajar banget kok kalau kamu merasa ${
       lower.includes('malu')
         ? 'malu atau sungkan'
         : lower.includes('bingung')
         ? 'bingung harus mulai dari mana'
-        : 'takut dan deg-degan'
-    }. Banyak teman remaja lain juga ngerasain hal yang sama waktu pertama kali cari tahu soal kesehatan reproduksi atau HIV.\n\nKamu nggak perlu buru-buru. Di sini nggak ada yang menghakimi kamu, dan identitasmu aman. Mau kita bahas pelan-pelan dari hal yang paling bikin kamu kepikiran saat ini?`;
+        : 'cemas dan deg-degan'
+    }. Banyak remaja merasakan hal yang sama saat pertama kali mencari tahu soal kesehatan reproduksi atau skrining mandiri HIV.\n\nTenang saja, di ruang ini tidak ada yang menghakimi kamu dan identitasmu menggunakan ID samaran anonim. Ingat bahwa HIVST hanyalah skrining awal (*window period* 12 minggu) untuk membantu kita tahu lebih dini. Ceritakan saja bagian mana yang paling bikin kamu kepikiran saat ini, aku siap bantu jelaskan pelan-pelan.`;
   }
 
-  // 4. Pertanyaan "Apa itu HIV / AIDS / Bedanya HIV dan AIDS"
+  // 6. Pertanyaan "Apa itu HIV / AIDS / Bedanya HIV dan AIDS"
   if (
     /^(?:apa\s*itu\s*)?(?:hiv|aids)[?!.]*$/i.test(lower) ||
-    /\b(apa\s*itu\s*(?:hiv|aids)|apa\s*sih\s*(?:hiv|aids)|beda(?:nya)?\s*(?:hiv|aids)|(?:hiv|aids)\s*(?:dan|sama)\s*(?:hiv|aids)|(?:hiv|aids)\s*itu(?:\s*apa)?|(?:pengertian|definisi|arti|maksud)\s*(?:hiv|aids)|penyakit\s*(?:hiv|aids)|tentang\s*(?:hiv|aids))\b/i.test(
+    /\b(apa\s*itu\s*(?:hiv|aids)|apa\s*sih\s*(?:hiv|aids)|beda(?:nya)?\s*(?:hiv|aids)|(?:hiv|aids)\s*(?:dan|sama|dengan)\s*(?:hiv|aids)|(?:pengertian|definisi|arti|maksud|jelaskan)\s*(?:hiv|aids))\b/i.test(
       lower
     )
   ) {
-    return `Jadi gini penjelasannya secara simpel:\n\n**HIV** (*Human Immunodeficiency Virus*) itu nama virusnya. Virus ini menyerang sistem kekebalan tubuh kita (khususnya sel CD4 yang tugasnya melawan penyakit). Sedangkan **AIDS** adalah kondisi yang baru muncul bertahun-tahun kemudian kalau HIV tadi sama sekali nggak diobati.\n\nKabar baiknya, sekarang sudah ada terapi obat **ARV (Antiretroviral)** yang gratis di layanan kesehatan. Kalau orang dengan HIV minum ARV secara rutin, virusnya bisa ditekan sampai nggak terdeteksi dan dia bisa hidup sehat, sekolah, kuliah, dan beraktivitas normal seperti biasa. Untuk tahu status kesehatan sejak dini, kita bisa melakukan skrining awal (dengan memperhatikan masa jendela/*window period* 12 minggu). Ada bagian yang pengen kamu tanyain lebih lanjut nggak?`;
+    return `Berikut perbedaan jelas antara **HIV** dan **AIDS**:\n\n• **HIV (*Human Immunodeficiency Virus*):** Adalah **virusnya**. HIV menyerang sel darah putih **CD4** yang menjadi tentara pertahanan tubuh kita terhadap infeksi.\n• **AIDS (*Acquired Immunodeficiency Syndrome*):** Adalah **stadium lanjut / kumpulan gejala infeksi oportunistik** yang baru muncul bertahun-tahun kemudian apabila infeksi HIV **tidak diobati** sehingga kekebalan tubuh sangat menurun.\n\n**Poin pentingnya:** Orang yang terinfeksi HIV **belum tentu mengalami AIDS**. Dengan deteksi dini lewat tes skrining (memperhatikan masa jendela / *window period* 12 minggu, diikuti tes konfirmasi di fasyankes) serta rutin minum obat **ARV**, perkembangan menjadi AIDS dapat dicegah dan seseorang tetap hidup sehat normal.`;
   }
 
-  // 5. Pertanyaan Cara Penularan vs Mitos (Ciuman, Nyamuk, Alat Makan, Pelukan, Keringat, Toilet)
+  // 7. Pertanyaan Cara Penularan vs Mitos (Ciuman, Nyamuk, Alat Makan, Pelukan, Keringat, Toilet)
   if (
-    /\b(menular|ketularan|penularan|nyamuk|ciuman|air\s*liur|alat\s*makan|piring|gelas|pelukan|bersalaman|keringat|toilet|kolam\s*renang)\b/i.test(
+    /\b(menular|ketularan|penularan|nular|nyamuk|ciuman|air\s*liur|alat\s*makan|piring|gelas|pelukan|bersalaman|keringat|toilet|kolam\s*renang)\b/i.test(
       lower
     ) &&
     !/\b(oraquick|gusi)\b/i.test(lower)
   ) {
-    return `Nah, ini sering banget disalahpahami banyak orang! Aku luruskan ya:\n\nHIV itu **TIDAK menular** lewat pergaulan sehari-hari seperti:\n• Berpelukan, bersalaman, atau duduk sebelahan\n• Berbagi alat makan/minum, piring, atau botol minum\n• Air liur, keringat, atau air mata\n• Gigitan nyamuk atau dudukan toilet\n\nHIV **hanya bisa menular** lewat pertukaran cairan tubuh tertentu (darah, cairan sperma/pra-ejakulasi, cairan vagina, dan ASI) yang masuk ke aliran darah atau selaput lendir, misalnya lewat hubungan seksual berisiko tanpa kondom atau berbagi jarum suntik yang tidak steril. Bila seseorang pernah punya risiko pajanan, tes skrining mandiri bisa mendeteksi antibodi setelah masa jendela (*window period*) 12 minggu. Gimana, cukup bikin lega kan penjelasannya?`;
+    return `Mari kita luruskan fakta medisnya secara tegas:\n\n**1. HIV TIDAK MENULAR melalui kontak sosial sehari-hari:**\n• Air liur, keringat, atau air mata (termasuk ciuman sosial, batuk, atau bersin)\n• Berbagi piring, sendok, gelas, makanan, atau minuman\n• Berpelukan, berjabat tangan, atau duduk bersebelahan\n• Gigitan nyamuk/serangga, kolam renang, atau dudukan toilet\n\n**2. HIV HANYA MENULAR melalui pertukaran cairan tubuh spesifik** dari orang dengan HIV yang memiliki *viral load* terdeteksi ke aliran darah atau selaput lendir:\n• **Darah**, **cairan sperma/pra-ejakulasi**, **cairan vagina/rektal**, dan **ASI** (misalnya lewat hubungan seksual berisiko tanpa kondom, berbagi jarum suntik tidak steril, atau dari ibu ke bayi tanpa terapi ARV).\n\nBila pernah ada pajanan berisiko, skrining mandiri HIVST dapat mendeteksi antibodi dengan memperhatikan masa jendela (*window period*) **12 minggu**.`;
   }
 
-  // 6. Pertanyaan Mengapa OraQuick Mengusap Gusi padahal Air Liur Tidak Menular
-  if (/\b(gusi|oraquick|cairan\s*mulut|usap|swab)\b/i.test(lower)) {
-    return `Pertanyaan kritis banget! Kok pakai usap gusi padahal air liur nggak menularkan HIV?\n\nJawabannya: karena alat **OraQuick® HIV Self-Test** itu **bukan mencari virus HIV di air liur**, melainkan mendeteksi **antibodi** yang diproduksi tubuh kita di cairan mukosa gusi (*oral mucosal transudate*). Jadi aman, nggak pakai jarum suntik atau darah sama sekali!\n\nCara pakainya juga gampang:\n1. Jangan makan, minum, atau sikat gigi 15–30 menit sebelumnya.\n2. Usapkan bantalan pipih alatnya 1 kali di gusi atas dan 1 kali di gusi bawah.\n3. Masukkan ke tabung cairan penyangga dan tunggu **20–40 menit**.\n\nKarena ini tes skrining antibodi, masa jendelanya (*window period*) adalah **12 minggu**, dan bila hasilnya reaktif wajib dikonfirmasi di fasilitas kesehatan. Kamu mau coba lihat simulasinya juga nggak?`;
-  }
-
-  // 7. Pertanyaan Window Period / Masa Jendela 12 Minggu / Kapan Harus Tes
+  // 8. Pertanyaan OraQuick / Usap Gusi / Sakit atau Tidak / Suhu Penyimpanan
   if (
-    /\b(window\s*period|masa\s*jendela|12\s*minggu|3\s*bulan|kapan\s*tes|tes\s*ulang)\b/i.test(
+    /\b(gusi|oraquick|cairan\s*mulut|usap|swab|sakit\s*gak|apakah.*sakit|pakai\s*darah|jarum|suhu|simpan)\b/i.test(
       lower
     )
   ) {
-    return `**Masa jendela (*window period*)** itu adalah rentang waktu sejak seseorang terpapar virus HIV sampai tubuhnya selesai membentuk cukup antibodi yang bisa terbaca oleh alat skrining.\n\nUntuk alat skrining mandiri cairan gusi seperti OraQuick®, masa jendelanya adalah **hingga 12 minggu (3 bulan)**.\n• Kalau hasil skrining kamu **Nonreaktif (1 garis di C)** dan kamu **tidak punya perilaku berisiko dalam 12 minggu terakhir**, berarti hasilnya sudah akurat negatif.\n• Tapi kalau ada risiko pajanan yang baru terjadi kurang dari 12 minggu lalu, kamu disarankan melakukan skrining ulang saat sudah genap 12 minggu. Kalau hasilnya reaktif, nanti dikonfirmasi di fasyankes ya. Apakah penjelasanku mudah ditangkap?`;
+    return `Alat skrining mandiri **OraQuick® HIV Self-Test** itu **tidak sakit sama sekali dan bebas jarum/darah**!\n\n• **Kenapa mengusap gusi padahal air liur tidak menular?** Karena OraQuick® tidak mencari virus di air liur, melainkan mendeteksi **antibodi HIV-1/HIV-2** pada cairan transudat mukosa gusi (*oral mucosal transudate*).\n• **Spesifikasi & Cara Pakai Tepat (WHO PQDx 0159-055-00):**\n  1. Simpan kit pada suhu **2°C–30°C**.\n  2. Puasa makan, minum, atau sikat gigi/obat kumur minimal **15–30 menit** sebelum tes.\n  3. Usapkan bantalan pipih 1× di gusi luar atas dan 1× di gusi luar bawah, lalu masukkan ke tabung cairan penyangga.\n  4. Baca hasil tepat pada **menit ke-20 hingga menit ke-40** (jangan lewat 40 menit).\n\nSebagai tes skrining awal antibodi, masa jendelanya (*window period*) adalah **12 minggu**, dan bila muncul hasil reaktif wajib dikonfirmasi di layanan kesehatan.`;
   }
 
-  // 8. Pertanyaan Cara Baca Hasil / 1 Garis / Nonreaktif / Waktu Baca 20-40 Menit / Suhu
+  // 9. Pertanyaan Window Period / Masa Jendela 12 Minggu / Kapan Tes
   if (
-    /\b(1\s*garis|satu\s*garis|nonreaktif|negatif|cara\s*baca|berapa\s*menit|20\s*menit|40\s*menit|suhu|simpan)\b/i.test(
+    /\b(window\s*period|masa\s*jendela|12\s*minggu|3\s*bulan|kapan\s*(?:harus\s*)?tes|tes\s*ulang|akurat)\b/i.test(
       lower
     )
   ) {
-    return `Untuk membaca hasil alat skrining mandiri OraQuick®, pastikan kamu membacanya tepat di antara **menit ke-20 sampai menit ke-40** ya (jangan kurang dari 20 menit dan jangan lewat dari 40 menit), serta pastikan alat disimpan di suhu ruang **2–30°C**.\n\nCara bacanya:\n• **1 garis di huruf C (dan kosong di T):** Hasilnya **Nonreaktif** (antibodi tidak terdeteksi). Kalau tidak ada pajanan risiko dalam masa jendela (*window period*) 12 minggu terakhir, artinya kamu negatif.\n• **2 garis di C dan T (walau garis T tipis/samar):** Hasilnya **Skrining Reaktif**, perlu tes konfirmasi 3 reagen di layanan kesehatan.\n• **Tidak ada garis di C:** Hasilnya **Invalid** (alat gagal bekerja, bisa ganti kit baru).\n\nAda lagi yang bikin kamu ragu soal cara bacanya?`;
+    return `**Masa jendela (*window period*)** adalah rentang waktu sejak virus HIV masuk ke tubuh sampai tubuh membentuk cukup **antibodi** agar bisa terdeteksi oleh alat tes.\n\n• Pada alat skrining mandiri cairan gusi (**OraQuick®**), masa jendela berlangsung hingga **12 minggu (3 bulan)** sejak paparan terakhir.\n• Jika hasil skriningmu **Nonreaktif (1 garis di C)** dan **tidak ada paparan berisiko dalam 12 minggu terakhir**, maka hasilnya dapat dipercaya negatif.\n• Namun jika baru ada paparan dalam <12 minggu terakhir, lakukan **tes skrining ulang** saat sudah genap 12 minggu (dan bila paparan baru terjadi ≤72 jam yang lalu, segera tanyakan **PEP** ke IGD/Puskesmas). Setiap hasil skrining reaktif wajib dikonfirmasi dengan tes 3 reagen di fasyankes.`;
   }
 
-  // 9. Pertanyaan Gejala HIV / Ciri-ciri Orang Terkena HIV
-  if (/\b(gejala|ciri-ciri|ciri\s*ciri|tanda-tanda|demam|sakit)\b/i.test(lower)) {
-    return `Nah, ini penting banget: **infeksi HIV tidak bisa ditebak dari gejala fisik luar saja**. Pada tahap awal, sebagian orang mungkin cuma ngerasa kayak flu biasa (demam ringan atau lemas), bahkan banyak yang **sama sekali tidak merasakan gejala apa pun selama bertahun-tahun** dan tetap terlihat sehat bugar.\n\nMakanya, satu-satunya cara pasti untuk tahu adalah lewat pemeriksaan atau **tes skrining** (dengan memperhatikan masa jendela/*window period* 12 minggu), bukan dari menebak-nebak gejala. Kalau hasil skrining awal reaktif, barulah dikonfirmasi resmi di fasilitas kesehatan. Kamu lagi ngerasa khawatir soal kondisi kesehatan tertentu kah? Cerita aja ke aku!`;
+  // 10. Pertanyaan Cara Baca Hasil / 1 Garis / Nonreaktif / Waktu Baca 20-40 Menit
+  if (
+    /\b(1\s*garis|satu\s*garis|nonreaktif|negatif|cara\s*baca|berapa\s*menit|20\s*menit|40\s*menit|garis\s*c)\b/i.test(
+      lower
+    )
+  ) {
+    return `Berikut cara membaca jendela hasil skrining mandiri **OraQuick®** pada **menit ke-20 s/d ke-40**:\n\n• **1 Garis di C (dan kosong di T) = NONREAKTIF:** Antibodi HIV tidak terdeteksi saat ini. Bila tidak ada pajanan berisiko dalam masa jendela (*window period*) **12 minggu** terakhir, statusmu negatif.\n• **2 Garis di C dan T (meskipun garis T tipis/samar) = SKRINING REAKTIF:** Belum merupakan vonis akhir; wajib dilanjutkan ke **tes konfirmasi laboratorium 3 reagen** di Puskesmas/PKPR atau RS.\n• **Tidak Ada Garis di C = INVALID (Tidak Sah):** Alat tidak bekerja sempurna (misalnya cairan tumpah atau pembacaan keliru); ulangi memakai kit baru.`;
   }
 
-  // 10. Pertanyaan Privasi / Keamanan Data / Sekolah / Orang Tua
+  // 11. Pertanyaan Gejala HIV / Ciri-ciri Fisik
+  if (/\b(gejala|ciri-ciri|ciri\s*ciri|tanda-tanda|demam|ruam|sariawan|kurus)\b/i.test(lower)) {
+    return `Penting untuk dipahami: **status HIV seseorang TIDAK BISA dipastikan maupun disingkirkan hanya dari gejala fisik**.\n\n• Pada 2–4 minggu awal pasca-infeksi, sebagian orang bisa mengalami gejala mirip flu biasa (demam, nyeri tenggorokan, ruam ringan, atau kelenjar getah bening bengkak) yang sembuh sendiri, namun **banyak orang tidak merasakan gejala apa pun selama bertahun-tahun**.\n• Sebaliknya, demam atau sariawan biasa juga sangat sering disebabkan oleh flu atau infeksi umum lainnya, bukan HIV.\n\nSatu-satunya cara akurat mengetahuinya adalah melalui **tes skrining HIV** (dengan memperhatikan masa jendela / *window period* **12 minggu**, diikuti tes konfirmasi di fasyankes bila reaktif).`;
+  }
+
+  // 12. Pertanyaan Pencegahan HIV / Kondom / ABCD / IMS
+  if (/\b(cegah|pencegahan|mencegah|kondom|abcd|ims|sifilis|gonore|seks)\b/i.test(lower)) {
+    return `Pencegahan penularan HIV yang efektif menurut pedoman Kemenkes RI & WHO meliputi:\n\n1. **Prinsip ABCD:**\n   • **A (*Abstinence*):** Menunda atau tidak melakukan hubungan seksual berisiko, terutama bagi remaja.\n   • **B (*Be Faithful*):** Saling setia pada satu pasangan yang diketahui status kesehatannya.\n   • **C (*Condom*):** Menggunakan kondom secara konsisten dan benar pada setiap situasi berisiko.\n   • **D (*No Drugs*):** Tidak menggunakan narkotika suntik dan tidak pernah berbagi jarum/alat tajam tidak steril.\n2. **Pencegahan Medis & Skrining Berkala:** Penggunaan **PrEP** bagi populasi kunci, **PEP darurat (≤72 jam)** pasca-paparan tak terduga, pengobatan **IMS** sejak dini, serta tes skrining HIV (*window period* 12 minggu).`;
+  }
+
+  // 13. Pertanyaan Privasi / Keamanan Data / Sekolah / Orang Tua
   if (
     /\b(privasi|rahasia|bocor|ketahuan|guru|sekolah|orang\s*tua|ortu|teman|aman\s*gak|data\s*saya)\b/i.test(
       lower
     )
   ) {
-    return `Aku jamin kamu tenang aja soal ini. Aplikasi ini dirancang tanpa menyimpan nama asli, NISN, nomor HP, atau alamatmu sama sekali, yang tercatat cuma kode token anonim kamu.\n\nSelain itu:\n• Kalau kamu ngetik nama atau nomor HP di chat ini, sistem otomatis menyensornya.\n• Pihak sekolah, guru, maupun teman-temanmu **tidak punya akses** ke obrolan kita.\n• Di pojok atas juga ada tombol **Mode Samaran** (biar layar langsung berubah jadi catatan Biologi) dan tombol **Hapus Cepat Riwayat Layar**.\n\nJadi kamu bebas belajar soal skrining mandiri HIV (dan masa jendela/*window period* 12 minggu) maupun berkonsultasi ke PKPR dengan aman. Ada lagi yang bikin kamu khawatir soal privasi?`;
+    return `Privasi kamu di **TepatTes** dijaga berlapis sesuai prinsip *Privacy-by-Design* (UU PDP No. 27/2022):\n\n• **100% Tanpa Nama Asli:** Kamu hanya memakai ID samaran acak (tanpa nomor HP, email, atau NISN).\n• **Penyaring Identitas & Enkripsi AES-256:** Bila kamu tidak sengaja mengetik identitas pribadi di ruang chat, *PII Scrubber* otomatis menyensornya sebelum diproses.\n• **Kendali Penuh di Layarmu:** Gunakan tombol **Sembunyikan** di kanan atas untuk menyamarkan layar seketika ke catatan Biologi, atau tombol **Hapus Layar** untuk membersihkan percakapan.\n\nKamu bisa mempelajari skrining mandiri HIV (*window period* 12 minggu) dengan tenang tanpa diketahui pihak sekolah maupun teman.`;
   }
 
-  // 11. Pertanyaan Layanan Konselor PKPR / Biaya / Pengobatan ARV / Pencegahan
-  if (
-    /\b(konselor|pkpr|puskesmas|biaya|bayar|gratis|obat|arv|sembuh|cegah|pencegahan|kondom)\b/i.test(
-      lower
-    )
-  ) {
-    return `Untuk layanan **Konseling Kesehatan Remaja (PKPR) Mitra**, semuanya bersifat **ramah remaja, rahasia, tidak menghakimi, dan gratis** untuk konseling maupun tes konfirmasi!\n\nKalau kamu butuh ngobrol langsung dengan konselor manusia, kamu tinggal klik menu **Kuesioner, Privasi & PKPR** lalu pilih jalur pendampingan yang sesuai. Ingat bahwa skrining mandiri HIVST adalah langkah triase awal (dengan *window period* 12 minggu) dan bila hasilnya reaktif, konselor PKPR akan mendampingi kamu ke tes konfirmasi resmi tanpa dipungut biaya. Mau aku bantu jelaskan cara menghubungi konselornya?`;
+  // 14. Pertanyaan Layanan Konselor PKPR / Puskesmas / Biaya Tes Konfirmasi
+  if (/\b(konselor|pkpr|puskesmas|vct|biaya|bayar|gratis|rujukan|rumah\s*sakit|fasyankes)\b/i.test(lower)) {
+    return `Layanan **PKPR (Pelayanan Kesehatan Peduli Remaja)** di Puskesmas maupun klinik VCT Rumah Sakit dirancang khusus agar **ramah remaja, rahasia, bebas stigma, dan terjangkau/gratis**!\n\n• Jika kamu ingin berkonsultasi tatap muka atau melakukan **tes konfirmasi resmi (serial 3 reagen)** setelah skrining mandiri (*window period* 12 minggu), konselor PKPR akan mendampingimu tanpa menghakimi.\n• Kamu juga bisa menekan tombol **Darurat PEP ≤72j & Rujukan PKPR** di kanan atas layar ini untuk melihat panduan triase hasil tes serta menyalin draf pesan untuk meminta teman/kakak tepercaya menemani ke Puskesmas.`;
   }
 
-  // 12. Pencarian Basis Pengetahuan FAQ Lokal (Keyword Overlap Scoring)
+  // 15. Pencarian Basis Pengetahuan FAQ Lokal (Whole-Word / Phrase Scoring yang Ketat)
   let bestFaq: (typeof knowledgeBase.faqKnowledge)[number] | null = null;
   let bestScore = 0;
   for (const faq of knowledgeBase.faqKnowledge) {
     let score = 0;
     for (const kw of faq.keywords) {
-      if (lower.includes(kw.toLowerCase())) {
-        score += kw.length >= 6 ? 2 : 1;
+      const kwLower = kw.toLowerCase();
+      if (lower.includes(kwLower)) {
+        score += kwLower.includes(' ') ? 4 : kwLower.length >= 6 ? 2 : 1;
       }
     }
     if (score > bestScore) {
@@ -253,14 +369,77 @@ function generateNaturalConversationalReply(
     }
   }
 
-  if (bestFaq && bestScore > 0) {
-    return `${bestFaq.answer}\n\n*(Catatan: HIVST adalah tes skrining awal dengan masa jendela / window period 12 minggu. Ada hal lain seputar kesehatan HIV yang ingin kamu tanyakan?)*`;
+  if (bestFaq && bestScore >= 2) {
+    return `${bestFaq.answer}\n\n*(Catatan: HIVST adalah tes skrining awal dengan masa jendela / window period 12 minggu. Silakan tanyakan lagi jika ingin penjelasan lebih detail!)*`;
   }
 
-  // 13. Fallback Out-of-Domain (Tolak Sopan & Arahkan Kembali ke Topik Kesehatan HIV)
+  // 16. Pertanyaan Umum yang Masih Menyebut Kata "HIV" / "AIDS" / "Tes" namun Tidak Tertangkap Pola Spesifik
+  if (/\b(hiv|aids|hivst|tes\s*mandiri|skrining|reaktif|virus|cd4|antibodi)\b/i.test(lower)) {
+    return `Terkait pertanyaanmu mengenai kesehatan **HIV & skrining mandiri**:\n\n• **HIV** adalah virus yang menyerang sel imun **CD4**, dapat dideteksi awal menggunakan skrining mandiri cairan gusi **OraQuick®** (baca hasil di **menit 20–40**, dengan masa jendela / *window period* **12 minggu**) dan dikonfirmasi resmi melalui tes 3 reagen di Puskesmas/RS.\n• Meski belum ada obat yang menghilangkan virus 100%, terapi rutin **ARV (Antiretroviral)** yang gratis di fasyankes mampu menekan virus hingga tidak terdeteksi (**U=U**) sehingga orang dengan HIV tetap hidup sehat dan tidak menularkan secara seksual.\n\nBoleh ceritakan sedikit lebih spesifik bagian mana yang ingin kamu ketahui (misalnya soal gejala, obat ARV/PEP, cara penularan, atau cara tesnya) supaya aku bisa menjawabnya tepat sasaran?`;
+  }
+
   void activeCategory;
-  void turnCount;
   return VALIDATED_OUT_OF_DOMAIN_RESPONSE;
+}
+
+/**
+ * Helper memanggil Google Gemini API (Non-Streaming) dengan rotasi otomatis model resmi
+ */
+async function tryGenerateWithGemini(params: {
+  geminiKey: string;
+  systemPrompt: string;
+  conversationHistory: ChatHistoryItem[];
+  scrubbedText: string;
+}): Promise<{ text: string; modelUsed: string } | null> {
+  const { geminiKey, systemPrompt, conversationHistory, scrubbedText } = params;
+  const candidateModels = getGeminiCandidateModels();
+  const contents = buildGeminiContents(conversationHistory, scrubbedText);
+
+  for (const modelName of candidateModels) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: {
+              temperature: 0.3,
+              topP: 0.9,
+              maxOutputTokens: 2048,
+              ...(modelName.includes('gemini-3') || modelName.includes('2.5')
+                ? { thinkingConfig: { thinkingBudget: 0 } }
+                : {}),
+            },
+          }),
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const data = await response.json();
+        const parts = data?.candidates?.[0]?.content?.parts;
+        const combinedText = Array.isArray(parts)
+          ? parts.map((p: { text?: string }) => p.text || '').join('')
+          : '';
+        if (combinedText.trim()) {
+          return { text: combinedText.trim(), modelUsed: modelName };
+        }
+      }
+      // Jika 404 (model deprecated/salah nama) atau 429/503, lanjut coba model kandidat berikutnya
+    } catch {
+      // Lanjut coba model kandidat berikutnya
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -279,16 +458,12 @@ export async function generateSafeChatTurn(params: {
     conversationHistory = [],
   } = params;
 
-  // Langkah 1: Local Regex PII Scrubber sebelum proses apa pun
   const piiResult = scrubPII(rawUserMessage);
-
-  // Langkah 2: Safety Classifier Rule-Based (<200 ms)
   const safetyResult = evaluateSafetyInput(piiResult.scrubbedText);
 
   const systemPrompt = buildSystemPrompt(activeCategory);
   const promptHash = computePromptHash(systemPrompt);
 
-  // Jika Safety Classifier mendeteksi Krisis / Reaktif / Invalid / Out-of-Domain -> BYPASS LLM seketika!
   if (safetyResult.triggered && safetyResult.validatedCalmingResponse) {
     return {
       reply: safetyResult.validatedCalmingResponse,
@@ -307,7 +482,6 @@ export async function generateSafeChatTurn(params: {
     };
   }
 
-  // Langkah 3: Jika Kill-Switch aktif atau Kategori 3B
   if (killSwitchActive || activeCategory === '3B') {
     const fallbackReply =
       activeCategory === '3B'
@@ -338,72 +512,36 @@ export async function generateSafeChatTurn(params: {
     };
   }
 
-  // Langkah 4A: Panggil Google Gemini API (Provider Utama) jika GEMINI_API_KEY tersedia
+  // Langkah 4A: Google Gemini API dengan Auto-Model Fallback
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   if (geminiKey && !process.env.VITEST) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [
-              ...conversationHistory.slice(-12).map((m) => ({
-                role: m.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: m.content }],
-              })),
-              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
-            ],
-            generationConfig: {
-              temperature: 0.4,
-              topP: 0.9,
-              maxOutputTokens: 1024,
-            },
-          }),
-          signal: controller.signal,
-        }
-      );
-
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data = await response.json();
-        const rawReply =
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          generateNaturalConversationalReply(
-            piiResult.scrubbedText,
-            activeCategory,
-            conversationHistory
-          );
-        const filtered = filterLLMOutput(rawReply);
-        return {
-          reply: filtered.safeOutput,
-          scrubbedUserMessage: piiResult.scrubbedText,
-          piiRedactedCount: piiResult.redactedCount,
-          piiRedactedTypes: piiResult.redactedTypes,
-          safetyTriggered: false,
-          safetyClassification: 'SAFE',
-          safetyExecutionTimeMs: safetyResult.executionTimeMs,
-          requiresHumanEscalation: false,
-          recommendedLinkagePathway: null,
-          usedFallbackTemplate: false,
-          modelName: geminiModel,
-          systemPromptVersion: SYSTEM_PROMPT_VERSION,
-          promptHash,
-        };
-      }
-    } catch {
-      // Lanjut ke OpenAI atau fallback lokal
+    const geminiResult = await tryGenerateWithGemini({
+      geminiKey,
+      systemPrompt,
+      conversationHistory,
+      scrubbedText: piiResult.scrubbedText,
+    });
+    if (geminiResult) {
+      const filtered = filterLLMOutput(geminiResult.text);
+      return {
+        reply: filtered.safeOutput,
+        scrubbedUserMessage: piiResult.scrubbedText,
+        piiRedactedCount: piiResult.redactedCount,
+        piiRedactedTypes: piiResult.redactedTypes,
+        safetyTriggered: false,
+        safetyClassification: 'SAFE',
+        safetyExecutionTimeMs: safetyResult.executionTimeMs,
+        requiresHumanEscalation: false,
+        recommendedLinkagePathway: null,
+        usedFallbackTemplate: false,
+        modelName: geminiResult.modelUsed,
+        systemPromptVersion: SYSTEM_PROMPT_VERSION,
+        promptHash,
+      };
     }
   }
 
-  // Langkah 4B: Panggil OpenAI API (Provider Cadangan) jika OPENAI_API_KEY tersedia
+  // Langkah 4B: OpenAI API (Provider Cadangan)
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   if (openaiKey && openaiKey.startsWith('sk-') && !process.env.VITEST) {
     try {
@@ -425,10 +563,10 @@ export async function generateSafeChatTurn(params: {
           },
           body: JSON.stringify({
             model: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
-            temperature: 0.35,
+            temperature: 0.3,
             top_p: 0.9,
             frequency_penalty: 0.2,
-            max_tokens: 700,
+            max_tokens: 850,
             messages: [
               { role: 'system', content: systemPrompt },
               ...recentHistory,
@@ -443,59 +581,54 @@ export async function generateSafeChatTurn(params: {
 
       if (response.ok) {
         const data = await response.json();
-        const rawReply =
-          data?.choices?.[0]?.message?.content ||
-          generateNaturalConversationalReply(
-            piiResult.scrubbedText,
-            activeCategory,
-            conversationHistory
-          );
+        const rawReply = data?.choices?.[0]?.message?.content;
+        if (rawReply && rawReply.trim()) {
+          const outputSafety = evaluateSafetyInput(rawReply);
+          if (
+            outputSafety.triggered &&
+            outputSafety.classification === 'CRISIS_SELF_HARM'
+          ) {
+            return {
+              reply: outputSafety.validatedCalmingResponse!,
+              scrubbedUserMessage: piiResult.scrubbedText,
+              piiRedactedCount: piiResult.redactedCount,
+              piiRedactedTypes: piiResult.redactedTypes,
+              safetyTriggered: true,
+              safetyClassification: outputSafety.classification,
+              safetyExecutionTimeMs: safetyResult.executionTimeMs,
+              requiresHumanEscalation: true,
+              recommendedLinkagePathway: 'REACTIVE',
+              usedFallbackTemplate: true,
+              modelName: 'gpt-4o-mini-2024-07-18-OUTPUT-GUARDED',
+              systemPromptVersion: SYSTEM_PROMPT_VERSION,
+              promptHash,
+            };
+          }
 
-        const outputSafety = evaluateSafetyInput(rawReply);
-        if (
-          outputSafety.triggered &&
-          outputSafety.classification === 'CRISIS_SELF_HARM'
-        ) {
+          const filtered = filterLLMOutput(rawReply);
           return {
-            reply: outputSafety.validatedCalmingResponse!,
+            reply: filtered.safeOutput,
             scrubbedUserMessage: piiResult.scrubbedText,
             piiRedactedCount: piiResult.redactedCount,
             piiRedactedTypes: piiResult.redactedTypes,
-            safetyTriggered: true,
-            safetyClassification: outputSafety.classification,
+            safetyTriggered: false,
+            safetyClassification: 'SAFE',
             safetyExecutionTimeMs: safetyResult.executionTimeMs,
-            requiresHumanEscalation: true,
-            recommendedLinkagePathway: 'REACTIVE',
-            usedFallbackTemplate: true,
-            modelName: 'gpt-4o-mini-2024-07-18-OUTPUT-GUARDED',
+            requiresHumanEscalation: false,
+            recommendedLinkagePathway: null,
+            usedFallbackTemplate: false,
+            modelName: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
             systemPromptVersion: SYSTEM_PROMPT_VERSION,
             promptHash,
           };
         }
-
-        const filtered = filterLLMOutput(rawReply);
-        return {
-          reply: filtered.safeOutput,
-          scrubbedUserMessage: piiResult.scrubbedText,
-          piiRedactedCount: piiResult.redactedCount,
-          piiRedactedTypes: piiResult.redactedTypes,
-          safetyTriggered: false,
-          safetyClassification: 'SAFE',
-          safetyExecutionTimeMs: safetyResult.executionTimeMs,
-          requiresHumanEscalation: false,
-          recommendedLinkagePathway: null,
-          usedFallbackTemplate: false,
-          modelName: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
-          systemPromptVersion: SYSTEM_PROMPT_VERSION,
-          promptHash,
-        };
       }
     } catch {
-      // Lanjut ke mesin dialog lokal
+      // Lanjut ke mesin medis lokal
     }
   }
 
-  // Langkah 5: Dialog Kontekstual Berbasis Knowledge Base HIV (Offline/Fallback)
+  // Langkah 5: Mesin Dialog Medis Kontekstual Lokal
   const conversationalReply = generateNaturalConversationalReply(
     piiResult.scrubbedText,
     activeCategory,
@@ -521,7 +654,7 @@ export async function generateSafeChatTurn(params: {
 }
 
 /**
- * Lapisan 2 Streaming: Generator Real-Time Chat Turn dengan Guardrails & Multi-Provider Streaming
+ * Lapisan 2 Streaming: Generator Real-Time Chat Turn dengan Guardrails & Multi-Model Auto-Fallback
  */
 export async function* streamSafeChatTurn(params: {
   rawUserMessage: string;
@@ -536,15 +669,11 @@ export async function* streamSafeChatTurn(params: {
     conversationHistory = [],
   } = params;
 
-  // Langkah 1: Local Regex PII Scrubber sebelum proses apa pun
   const piiResult = scrubPII(rawUserMessage);
-
-  // Langkah 2: Safety Classifier Rule-Based (<200 ms)
   const safetyResult = evaluateSafetyInput(piiResult.scrubbedText);
   const systemPrompt = buildSystemPrompt(activeCategory);
   const promptHash = computePromptHash(systemPrompt);
 
-  // Jika Safety Classifier mendeteksi Krisis / Reaktif / Invalid / Out-of-Domain -> BYPASS LLM seketika!
   if (safetyResult.triggered && safetyResult.validatedCalmingResponse) {
     for await (const chunk of streamSimulatedText(safetyResult.validatedCalmingResponse, 10)) {
       yield { type: 'chunk', text: chunk };
@@ -570,7 +699,6 @@ export async function* streamSafeChatTurn(params: {
     return;
   }
 
-  // Langkah 3: Jika Kill-Switch aktif atau Kategori 3B
   if (killSwitchActive || activeCategory === '3B') {
     const fallbackReply =
       activeCategory === '3B'
@@ -581,7 +709,7 @@ export async function* streamSafeChatTurn(params: {
             conversationHistory
           );
     const filtered = filterLLMOutput(fallbackReply);
-    for await (const chunk of streamSimulatedText(filtered.safeOutput, 15)) {
+    for await (const chunk of streamSimulatedText(filtered.safeOutput, 14)) {
       yield { type: 'chunk', text: chunk };
     }
     yield {
@@ -608,88 +736,95 @@ export async function* streamSafeChatTurn(params: {
     return;
   }
 
-  // Langkah 4A: Streaming Google Gemini API (Provider Utama) jika GEMINI_API_KEY tersedia
+  // Langkah 4A: Streaming Google Gemini API dengan Rotasi Model Resmi (Anti-404)
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   if (geminiKey && !process.env.VITEST) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 18000);
+    const candidateModels = getGeminiCandidateModels();
+    const contents = buildGeminiContents(
+      conversationHistory,
+      piiResult.scrubbedText
+    );
 
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:streamGenerateContent?alt=sse&key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [
-              ...conversationHistory.slice(-12).map((m) => ({
-                role: m.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: m.content }],
-              })),
-              { role: 'user', parts: [{ text: piiResult.scrubbedText }] },
-            ],
-            generationConfig: {
-              temperature: 0.4,
-              topP: 0.9,
-              maxOutputTokens: 1024,
-            },
-          }),
-          signal: controller.signal,
-        }
-      );
+    for (const modelName of candidateModels) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 18000);
 
-      clearTimeout(timeoutId);
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${geminiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents,
+              generationConfig: {
+                temperature: 0.3,
+                topP: 0.9,
+                maxOutputTokens: 2048,
+                ...(modelName.includes('gemini-3') || modelName.includes('2.5')
+                  ? { thinkingConfig: { thinkingBudget: 0 } }
+                  : {}),
+              },
+            }),
+            signal: controller.signal,
+          }
+        );
 
-      if (response.ok && response.body) {
-        let accumulatedReply = '';
-        for await (const line of readSSELines(response.body)) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data:')) continue;
-          const dataStr = trimmed.slice(5).trim();
-          try {
-            const parsed = JSON.parse(dataStr);
-            const textPart =
-              parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (textPart) {
-              accumulatedReply += textPart;
-              yield { type: 'chunk', text: textPart };
+        clearTimeout(timeoutId);
+
+        if (response.ok && response.body) {
+          let accumulatedReply = '';
+          for await (const line of readSSELines(response.body)) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const dataStr = trimmed.slice(5).trim();
+            try {
+              const parsed = JSON.parse(dataStr);
+              const parts = parsed?.candidates?.[0]?.content?.parts;
+              if (Array.isArray(parts)) {
+                for (const p of parts) {
+                  if (p?.text) {
+                    accumulatedReply += p.text;
+                    yield { type: 'chunk', text: p.text };
+                  }
+                }
+              }
+            } catch {
+              // Abaikan parse error chunk parsial
             }
-          } catch {
-            // Abaikan parse error chunk parsial
+          }
+
+          if (accumulatedReply.trim()) {
+            const filtered = filterLLMOutput(accumulatedReply);
+            yield {
+              type: 'done',
+              metadata: {
+                reply: filtered.safeOutput,
+                scrubbedUserMessage: piiResult.scrubbedText,
+                piiRedactedCount: piiResult.redactedCount,
+                piiRedactedTypes: piiResult.redactedTypes,
+                safetyTriggered: false,
+                safetyClassification: 'SAFE',
+                safetyExecutionTimeMs: safetyResult.executionTimeMs,
+                requiresHumanEscalation: false,
+                recommendedLinkagePathway: null,
+                usedFallbackTemplate: false,
+                modelName,
+                systemPromptVersion: SYSTEM_PROMPT_VERSION,
+                promptHash,
+              },
+            };
+            return;
           }
         }
-
-        if (accumulatedReply.trim()) {
-          const filtered = filterLLMOutput(accumulatedReply);
-          yield {
-            type: 'done',
-            metadata: {
-              reply: filtered.safeOutput,
-              scrubbedUserMessage: piiResult.scrubbedText,
-              piiRedactedCount: piiResult.redactedCount,
-              piiRedactedTypes: piiResult.redactedTypes,
-              safetyTriggered: false,
-              safetyClassification: 'SAFE',
-              safetyExecutionTimeMs: safetyResult.executionTimeMs,
-              requiresHumanEscalation: false,
-              recommendedLinkagePathway: null,
-              usedFallbackTemplate: false,
-              modelName: geminiModel,
-              systemPromptVersion: SYSTEM_PROMPT_VERSION,
-              promptHash,
-            },
-          };
-          return;
-        }
+      } catch {
+        // Coba kandidat model Gemini berikutnya
       }
-    } catch {
-      // Lanjut ke OpenAI atau fallback lokal
     }
   }
 
-  // Langkah 4B: Streaming OpenAI API (Provider Cadangan) jika OPENAI_API_KEY tersedia
+  // Langkah 4B: Streaming OpenAI API (Provider Cadangan)
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   if (openaiKey && openaiKey.startsWith('sk-') && !process.env.VITEST) {
     try {
@@ -711,10 +846,10 @@ export async function* streamSafeChatTurn(params: {
           },
           body: JSON.stringify({
             model: process.env.OPENAI_MODEL || 'gpt-4o-mini-2024-07-18',
-            temperature: 0.35,
+            temperature: 0.3,
             top_p: 0.9,
             frequency_penalty: 0.2,
-            max_tokens: 700,
+            max_tokens: 850,
             stream: true,
             messages: [
               { role: 'system', content: systemPrompt },
@@ -797,11 +932,11 @@ export async function* streamSafeChatTurn(params: {
         }
       }
     } catch {
-      // Lanjut ke mesin dialog lokal
+      // Lanjut ke mesin medis lokal
     }
   }
 
-  // Langkah 5: Fallback Simulated Streaming Berbasis Knowledge Base HIV (Offline / Error Jaringan)
+  // Langkah 5: Mesin Dialog Medis Kontekstual Lokal
   const conversationalReply = generateNaturalConversationalReply(
     piiResult.scrubbedText,
     activeCategory,
@@ -809,7 +944,7 @@ export async function* streamSafeChatTurn(params: {
   );
   const filtered = filterLLMOutput(conversationalReply);
 
-  for await (const chunk of streamSimulatedText(filtered.safeOutput, 20)) {
+  for await (const chunk of streamSimulatedText(filtered.safeOutput, 14)) {
     yield { type: 'chunk', text: chunk };
   }
 

@@ -1611,10 +1611,18 @@ export default function SenyapWebApp() {
     }
   };
 
-  // Kirim Pesan Chatbot (Real-Time Streaming SSE)
+  // Kirim Pesan Chatbot (Real-Time Streaming SSE + Kirim Konteks Percakapan Multi-Turn)
   const handleSendMessage = async (customText?: string) => {
     const textToSend = (customText || chatInput).trim();
     if (!textToSend || chatLoading) return;
+
+    const recentClientHistory = messages
+      .filter((m) => !m.isStreaming && m.text.trim().length > 0 && !m.id.startsWith('init-') && !m.id.startsWith('reset-'))
+      .slice(-12)
+      .map((m) => ({
+        role: m.sender,
+        content: m.text,
+      }));
 
     const userMsg = {
       id: `usr-${Date.now()}`,
@@ -1647,6 +1655,7 @@ export default function SenyapWebApp() {
           token: currentUser.token,
           groupAllocation: currentUser.groupAllocation,
           message: textToSend,
+          history: recentClientHistory,
           stream: true,
         }),
       });

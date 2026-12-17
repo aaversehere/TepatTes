@@ -64,12 +64,34 @@ export async function POST(req: NextRequest) {
     state,
     participant.token
   );
-  const conversationHistory = existingMessages.map((m) => ({
+  const storedHistory = existingMessages.map((m) => ({
     role: (m.senderRole === 'USER' ? 'user' : 'assistant') as
       | 'user'
       | 'assistant',
     content: m.content,
   }));
+
+  // Gunakan riwayat obrolan aktif dari klien (penting di Vercel serverless) atau fallback ke Supabase/store
+  const rawClientHistory = Array.isArray(body.history) ? body.history : [];
+  const clientHistory = rawClientHistory
+    .filter(
+      (item: unknown): item is { role: string; content: string } =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as { content?: unknown }).content === 'string' &&
+        ((item as { role?: unknown }).role === 'user' ||
+          (item as { role?: unknown }).role === 'assistant')
+    )
+    .slice(-12)
+    .map((item: { role: string; content: string }) => ({
+      role: (item.role === 'user' ? 'user' : 'assistant') as
+        | 'user'
+        | 'assistant',
+      content: scrubPII(item.content).scrubbedText,
+    }));
+
+  const conversationHistory =
+    clientHistory.length > 0 ? clientHistory : storedHistory;
 
   // JIKA KLIEN MEMINTA RESPONSE JSON NON-STREAMING (COMPATIBILITY MODE)
   if (!wantStream) {
